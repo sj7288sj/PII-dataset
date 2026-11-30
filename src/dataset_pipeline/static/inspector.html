@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -19,7 +20,11 @@
       --danger: #f87171;
       --purple: #c084fc;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
@@ -27,6 +32,7 @@
       color: var(--text);
       line-height: 1.5;
     }
+
     header {
       position: sticky;
       top: 0;
@@ -41,14 +47,37 @@
       gap: 16px;
       flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
-    .brand .tag {
-      font-size: 11px; padding: 2px 8px; border-radius: 999px;
-      background: var(--accent-soft); color: var(--accent); font-weight: 600;
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    nav { display: flex; gap: 6px; flex-wrap: wrap; }
-    .tab-btn, .btn {
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand .tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn,
+    .btn {
       background: var(--panel);
       color: var(--text);
       border: 1px solid var(--border);
@@ -59,11 +88,33 @@
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .tab-btn:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
-    .tab-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-    .btn-sm { padding: 4px 10px; font-size: 12px; }
-    main { padding: 18px 20px 40px; max-width: 1680px; margin: 0 auto; }
-    .hidden { display: none !important; }
+
+    .tab-btn:hover,
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tab-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    main {
+      padding: 18px 20px 40px;
+      max-width: 1680px;
+      margin: 0 auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
 
     /* Step Strip */
     .step-strip {
@@ -72,30 +123,91 @@
       gap: 10px;
       margin-bottom: 18px;
     }
+
     .step-chip {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
     }
-    .step-chip.ready { border-left: 3px solid var(--ok); }
-    .step-chip.pending { opacity: 0.62; border-left: 3px solid var(--border); }
-    .step-chip .st-title { font-size: 12.5px; font-weight: 700; display: flex; justify-content: space-between; gap: 6px; }
-    .step-chip .st-meta { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
-    .badge {
-      display: inline-block; padding: 1px 7px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap;
+
+    .step-chip.ready {
+      border-left: 3px solid var(--ok);
     }
-    .b-ok { background: rgba(52, 211, 153, 0.16); color: var(--ok); }
-    .b-wait { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
-    .b-warn { background: rgba(251, 191, 36, 0.18); color: var(--warn); }
-    .b-danger { background: rgba(248, 113, 113, 0.18); color: var(--danger); }
-    .b-info { background: var(--accent-soft); color: var(--accent); }
-    .b-purple { background: rgba(192, 132, 252, 0.18); color: var(--purple); }
+
+    .step-chip.pending {
+      opacity: 0.62;
+      border-left: 3px solid var(--border);
+    }
+
+    .step-chip .st-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .step-chip .st-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+
+    .b-ok {
+      background: rgba(52, 211, 153, 0.16);
+      color: var(--ok);
+    }
+
+    .b-wait {
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--muted);
+    }
+
+    .b-warn {
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--warn);
+    }
+
+    .b-danger {
+      background: rgba(248, 113, 113, 0.18);
+      color: var(--danger);
+    }
+
+    .b-info {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .b-purple {
+      background: rgba(192, 132, 252, 0.18);
+      color: var(--purple);
+    }
 
     /* Layout for Evolution Tab */
-    .split-layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
-    @media (max-width: 1020px) { .split-layout { grid-template-columns: 1fr; } }
+    .split-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .split-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -103,16 +215,58 @@
       padding: 14px 16px;
       margin-bottom: 14px;
     }
-    .card h2, .card h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .filters input, .filters select {
-      width: 100%; background: var(--bg); color: var(--text);
-      border: 1px solid var(--border); border-radius: 7px;
-      padding: 6px 8px; font-size: 12.5px;
+
+    .card h2,
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .filters .full { grid-column: 1 / -1; }
-    .check-row { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 10px; flex-wrap: wrap; }
-    .doc-list { display: flex; flex-direction: column; gap: 6px; max-height: 68vh; overflow-y: auto; padding-right: 2px; }
+
+    .filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .filters input,
+    .filters select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+    }
+
+    .filters .full {
+      grid-column: 1 / -1;
+    }
+
+    .check-row {
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .doc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 68vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
     .doc-item {
       background: var(--panel-2);
       border: 1px solid var(--border);
@@ -121,10 +275,37 @@
       cursor: pointer;
       transition: border-color 0.12s ease;
     }
-    .doc-item:hover, .doc-item.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
-    .doc-item .row-top { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; }
-    .doc-item .row-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; display: flex; gap: 6px; flex-wrap: wrap; }
-    .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: var(--muted); }
+
+    .doc-item:hover,
+    .doc-item.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .doc-item .row-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .doc-item .row-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pager {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
 
     /* Highlighted text & PII chips */
     .text-box {
@@ -137,6 +318,7 @@
       font-size: 13.5px;
       line-height: 1.75;
     }
+
     .pii-hl {
       padding: 1px 4px;
       border-radius: 5px;
@@ -144,6 +326,7 @@
       border: 1px solid transparent;
       display: inline;
     }
+
     .pii-tag {
       font-size: 10px;
       font-weight: 700;
@@ -153,23 +336,89 @@
       vertical-align: middle;
       opacity: 0.92;
     }
-    .t-PERSON { background: rgba(34, 211, 238, 0.18); border-color: rgba(34, 211, 238, 0.45); color: #67e8f9; }
-    .t-AFFILIATION { background: rgba(192, 132, 252, 0.18); border-color: rgba(192, 132, 252, 0.45); color: #d8b4fe; }
-    .t-PHONE { background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
-    .t-EMAIL { background: rgba(96, 165, 250, 0.18); border-color: rgba(96, 165, 250, 0.45); color: #93c5fd; }
-    .t-ADDRESS { background: rgba(251, 191, 36, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
-    .t-DATE_OF_BIRTH { background: rgba(244, 114, 182, 0.18); border-color: rgba(244, 114, 182, 0.45); color: #f9a8d4; }
-    .t-BANK_ACCOUNT { background: rgba(251, 113, 133, 0.2); border-color: rgba(251, 113, 133, 0.5); color: #fda4af; }
-    .t-HIGH_RISK { background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.6); color: #fca5a5; }
+
+    .t-PERSON {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: rgba(34, 211, 238, 0.45);
+      color: #67e8f9;
+    }
+
+    .t-AFFILIATION {
+      background: rgba(192, 132, 252, 0.18);
+      border-color: rgba(192, 132, 252, 0.45);
+      color: #d8b4fe;
+    }
+
+    .t-PHONE {
+      background: rgba(52, 211, 153, 0.18);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+
+    .t-EMAIL {
+      background: rgba(96, 165, 250, 0.18);
+      border-color: rgba(96, 165, 250, 0.45);
+      color: #93c5fd;
+    }
+
+    .t-ADDRESS {
+      background: rgba(251, 191, 36, 0.18);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+
+    .t-DATE_OF_BIRTH {
+      background: rgba(244, 114, 182, 0.18);
+      border-color: rgba(244, 114, 182, 0.45);
+      color: #f9a8d4;
+    }
+
+    .t-BANK_ACCOUNT {
+      background: rgba(251, 113, 133, 0.2);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: #fda4af;
+    }
+
+    .t-HIGH_RISK {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #fca5a5;
+    }
 
     /* Tables */
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); }
-    .arrow { color: var(--accent); font-weight: 700; padding: 0 4px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    .arrow {
+      color: var(--accent);
+      font-weight: 700;
+      padding: 0 4px;
+    }
+
     .noise-box {
-      margin-top: 10px; padding: 10px 12px; border-radius: 8px;
-      background: rgba(251, 191, 36, 0.08); border: 1px dashed rgba(251, 191, 36, 0.45);
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px dashed rgba(251, 191, 36, 0.45);
       font-size: 13px;
     }
 
@@ -186,15 +435,337 @@
       color: #cbd5e1;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
-    .bar-row { display: grid; grid-template-columns: 125px 1fr 110px; gap: 10px; align-items: center; margin: 6px 0; font-size: 12px; }
-    .bar-track { background: var(--bg); height: 12px; border-radius: 6px; overflow: hidden; display: flex; }
-    .bar-fill { height: 100%; border-radius: 6px; }
-    .muted { color: var(--muted); font-size: 12.5px; }
-    .pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
-    .legend { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 14px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 125px 1fr 110px;
+      gap: 10px;
+      align-items: center;
+      margin: 6px 0;
+      font-size: 12px;
+    }
+
+    .bar-track {
+      background: var(--bg);
+      height: 12px;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 6px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 6px 0;
+    }
+
+    .legend {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-size: 11px;
+    }
+
+    /* Main Summary Tab (Step 6 Quick View) */
+    .kpi-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-items {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .kpi-metric strong {
+      font-size: 15px;
+      margin-left: 4px;
+    }
+
+    .summary-layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .summary-main {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .summary-top-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(330px, 0.95fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1220px) {
+      .summary-top-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .summary-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .summary-sidebar {
+      position: sticky;
+      top: 70px;
+    }
+
+    .summary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 66vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .summary-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .summary-item:hover,
+    .summary-item.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .summary-item .s-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .summary-item .s-sub {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .task-callout {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(56, 189, 248, 0.04));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .task-callout .task-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .task-callout .task-q {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .pii-list-scroll {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 54vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .pii-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+      cursor: pointer;
+    }
+
+    .pii-card:hover,
+    .pii-card.is-focused {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+
+    .pii-hl {
+      transition: box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .pii-hl.is-focused {
+      box-shadow: 0 0 0 2px #f8fafc, 0 0 10px rgba(56, 189, 248, 0.75);
+      filter: brightness(1.15);
+    }
+
+    .pii-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pii-card-val {
+      margin: 6px 0 4px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .pii-card-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .gw-redact {
+      background: rgba(248, 113, 113, 0.22);
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      color: #fca5a5;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .gw-abstract {
+      background: rgba(251, 191, 36, 0.2);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .gw-retain {
+      background: rgba(52, 211, 153, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-weight: 700;
+    }
+
+    .rubric-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    @media (max-width: 760px) {
+      .rubric-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .rubric-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+
+    .rubric-box .r-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 7px;
+    }
+
+    .rubric-box .r-score {
+      font-size: 15px;
+      font-weight: 800;
+    }
   </style>
 </head>
+
 <body>
   <header>
     <div class="brand">
@@ -202,7 +773,8 @@
       <span class="tag">Step 1 → Step 6</span>
     </div>
     <nav>
-      <button class="tab-btn active" data-tab="evolution">🔬 문서 변화 추적 (Step 1→6)</button>
+      <button class="tab-btn active" data-tab="summary">⚡ 한눈에 보기 (Step 6)</button>
+      <button class="tab-btn" data-tab="evolution">🔬 문서 변화 추적 (Step 1→6)</button>
       <button class="tab-btn" data-tab="overview">📊 파이프라인 개요 & 리포트</button>
       <button class="tab-btn" data-tab="fields">🗂️ JSON 필드 탐색기</button>
     </nav>
@@ -212,11 +784,57 @@
   </header>
 
   <main>
-    <div id="staticBanner" class="card hidden" style="border-left:3px solid var(--accent); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"></div>
-    <div id="stepStrip" class="step-strip"></div>
+    <div id="staticBanner" class="card hidden"
+      style="border-left:3px solid var(--accent); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    </div>
+    <div id="stepStrip" class="step-strip hidden"></div>
 
-    <!-- TAB 1: Document Evolution -->
-    <section id="tab-evolution">
+    <!-- MAIN TAB: Quick Step 6 Summary View -->
+    <section id="tab-summary">
+      <div id="summaryKpiBar" class="kpi-bar"></div>
+      <div class="summary-layout">
+        <aside class="card summary-sidebar" style="margin-bottom:0;">
+          <h2>
+            <span>샘플 목록 <span id="sCountBadge" class="badge b-info">-</span></span>
+            <button class="btn btn-sm" id="sRandomBtn">🎲 랜덤</button>
+          </h2>
+          <div class="filters" style="margin-bottom:8px;">
+            <input id="sQuery" class="full" placeholder="SMP_0001 / DOC_ID 검색" />
+            <select id="sStatus">
+              <option value="">전체 상태</option>
+              <option value="PASS">PASS만</option>
+              <option value="EDGE_CASE">EDGE_CASE만</option>
+            </select>
+            <select id="sTask">
+              <option value="">전체 Task</option>
+              <option value="T1">T1 요약</option>
+              <option value="T2">T2 교정·재작성</option>
+              <option value="T3">T3 정보 추출</option>
+              <option value="T4">T4 조건 검증</option>
+              <option value="T5">T5 비교·관계</option>
+            </select>
+            <select id="sDomain" class="full">
+              <option value="">전체 도메인 (이력서 · 무역계약)</option>
+              <option value="RESUME">RESUME (이력서·자소서)</option>
+              <option value="TRADE_CONTRACT">TRADE_CONTRACT (무역·계약)</option>
+            </select>
+          </div>
+          <div id="summaryList" class="summary-list"></div>
+          <div class="pager">
+            <button class="btn btn-sm" id="sPrevPage">이전</button>
+            <span id="sPageInfo">-</span>
+            <button class="btn btn-sm" id="sNextPage">다음</button>
+          </div>
+        </aside>
+
+        <div id="summaryDetail" class="summary-main">
+          <div class="card muted">좌측 목록에서 샘플을 선택하면 Task, 본문(PII 표시), 오라클 라벨링, 루브릭 평가 결과를 한눈에 볼 수 있습니다.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Document Evolution -->
+    <section id="tab-evolution" class="hidden">
       <div class="split-layout">
         <aside class="card">
           <h2>
@@ -298,7 +916,8 @@
           JSONL 스키마 & 원시 레코드 열람
           <span style="display:flex; gap:8px; align-items:center;">
             <select id="fieldStepSelect" class="btn btn-sm"></select>
-            <input id="fieldFilterInput" placeholder="필드명 필터 (예: entities, injected_noise)" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;" />
+            <input id="fieldFilterInput" placeholder="필드명 필터 (예: entities, injected_noise)"
+              style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;" />
           </span>
         </h2>
         <div id="fieldSchemaTable"></div>
@@ -321,13 +940,38 @@
   <script>
     const STATIC_DATA = window.__STATIC_INSPECTOR_DATA__ || null;
     const HIGH_RISK = new Set(['RRN', 'FOREIGNER_ID', 'PASSPORT', 'DRIVER_LICENSE', 'CARD_NUMBER']);
+    const TASK_LABELS = {
+      T1: 'T1 · 요약',
+      T2: 'T2 · 교정·재작성',
+      T3: 'T3 · 정보 추출',
+      T4: 'T4 · 조건 검증',
+      T5: 'T5 · 비교·관계 분석',
+    };
+    const ORIGIN_LABELS = {
+      VIRTUALIZED: '본문 PII',
+      CORE_AUGMENTED: '희소 보강',
+      NOISE: '배경 노이즈',
+    };
+    const DOMAIN_SHORT = {
+      RESUME: '이력서',
+      TRADE_CONTRACT: '무역·계약',
+    };
     const state = {
+      activeTab: 'summary',
       overview: null,
       page: 1,
       total: 0,
       selectedDocId: null,
       fieldPage: 1,
       fieldTotal: 0,
+      summaryStep: 'step6_judged',
+      summaryPage: 1,
+      summaryTotal: 0,
+      summaryItems: [],
+      selectedSummaryId: null,
+      selectedSummaryDocId: null,
+      currentSummaryRec: null,
+      summaryPreviewMode: 'highlight',
     };
 
     function esc(str) {
@@ -372,7 +1016,8 @@
           `[${ent.start}:${ent.end}]`
         ].filter(Boolean).join(' | ');
         const tagExtra = ent.action ? `·${ent.action}` : '';
-        html += `<span class="pii-hl ${cls}" title="${esc(title)}">${val}<span class="pii-tag ${cls}">${esc(ent.type)}${esc(tagExtra)}</span></span>`;
+        const eidAttr = ent.entity_id ? ` data-eid="${esc(ent.entity_id)}"` : '';
+        html += `<span class="pii-hl ${cls}"${eidAttr} title="${esc(title)}">${val}<span class="pii-tag ${cls}">${esc(ent.type)}${esc(tagExtra)}</span></span>`;
         cursor = ent.end;
       }
       html += esc(text.slice(cursor));
@@ -388,7 +1033,7 @@
       `;
     }
 
-    window.togglePre = function(id) {
+    window.togglePre = function (id) {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('hidden');
     };
@@ -408,6 +1053,7 @@
         const pii = params.get('pii_type') || '';
         const task = params.get('task_type') || '';
         const action = params.get('action') || '';
+        const status = params.get('status') || '';
         const q = (params.get('q') || '').trim().toLowerCase();
         const onlyPii = params.get('only_with_pii') === 'true';
         const onlyAug = params.get('only_augmented') === 'true';
@@ -416,6 +1062,7 @@
           if (split && r.split !== split) return false;
           if (pii && !(r.pii_types || []).includes(pii)) return false;
           if (task && r.task_type !== task) return false;
+          if (status && r.validation_status !== status) return false;
           if (action && !(r.actions || []).includes(action)) return false;
           if (onlyPii && (r.entity_count || 0) === 0) return false;
           if (onlyAug && !r.has_augmented) return false;
@@ -465,8 +1112,8 @@
           </div>
           <div class="st-meta">
             ${st.available
-              ? `${st.record_count.toLocaleString()}건 · ${st.file_size_mb} MB`
-              : `${esc(st.jsonl_relpath)} 미생성`}
+          ? `${st.record_count.toLocaleString()}건 · ${st.file_size_mb} MB`
+          : `${esc(st.jsonl_relpath)} 미생성`}
           </div>
         </div>
       `).join('');
@@ -552,7 +1199,7 @@
       }
     }
 
-    window.selectDocument = async function(docId) {
+    window.selectDocument = async function (docId) {
       state.selectedDocId = docId;
       document.querySelectorAll('.doc-item').forEach(el => {
         el.classList.toggle('selected', el.textContent.includes(docId));
@@ -718,11 +1365,11 @@
         const sc = e.oracle_score;
         const scoreCell = sc
           ? `U_redact=<strong>${sc.u_redact.toFixed(3)}</strong> (B:${sc.s_bert_redact.toFixed(2)} / R:${sc.s_rouge_redact.toFixed(2)})<br/>` +
-            `U_abstract=<strong>${sc.u_abstract.toFixed(3)}</strong> (B:${sc.s_bert_abstract.toFixed(2)} / R:${sc.s_rouge_abstract.toFixed(2)})` +
-            (sc.t3_value_extraction_override ? ' <span class="badge b-info">T3-RETAIN</span>' : '') +
-            (sc.t4_exact_override ? ' <span class="badge b-purple">T4-EM</span>' : '') +
-            (sc.unused_semantic_redact_override ? ' <span class="badge b-wait">SEM-REDACT</span>' : '') +
-            (sc.dilution_abstract_override ? ' <span class="badge b-warn">DIL-ABS</span>' : '')
+          `U_abstract=<strong>${sc.u_abstract.toFixed(3)}</strong> (B:${sc.s_bert_abstract.toFixed(2)} / R:${sc.s_rouge_abstract.toFixed(2)})` +
+          (sc.t3_value_extraction_override ? ' <span class="badge b-info">T3-RETAIN</span>' : '') +
+          (sc.t4_exact_override ? ' <span class="badge b-purple">T4-EM</span>' : '') +
+          (sc.unused_semantic_redact_override ? ' <span class="badge b-wait">SEM-REDACT</span>' : '') +
+          (sc.dilution_abstract_override ? ' <span class="badge b-warn">DIL-ABS</span>' : '')
           : '<span class="muted">SECURITY_RULE 즉시 REDACT</span>';
         return `
           <tr>
@@ -876,11 +1523,11 @@
           <div class="card">
             <h3>Task-Aware 7종 엔티티 변화 (Step 2 탐지 → Step 3 보강 후)</h3>
             ${taTypes.map(t => {
-              const v2 = s2.counts_by_pii_type?.[t] || 0;
-              const v3 = s3.core_counts_by_pii_type?.[t] || 0;
-              const w2 = Math.round((v2 / maxVal) * 100);
-              const w3 = Math.round((v3 / maxVal) * 100);
-              return `
+          const v2 = s2.counts_by_pii_type?.[t] || 0;
+          const v3 = s3.core_counts_by_pii_type?.[t] || 0;
+          const w2 = Math.round((v2 / maxVal) * 100);
+          const w3 = Math.round((v3 / maxVal) * 100);
+          return `
                 <div class="bar-row">
                   <span class="badge ${piiClass(t)}">${t}</span>
                   <div>
@@ -890,7 +1537,7 @@
                   <span class="muted">${v2.toLocaleString()} → <strong style="color:var(--text);">${v3.toLocaleString()}</strong></span>
                 </div>
               `;
-            }).join('')}
+        }).join('')}
           </div>
         `;
       }
@@ -901,16 +1548,16 @@
           <div class="card">
             <h3>Step 3 오프라인 노이즈 주입 분포 (총 ${s3.total_noise_entities.toLocaleString()}건)</h3>
             ${taTypes.map(t => {
-              const vn = s3.noise_counts_by_pii_type?.[t] || 0;
-              const wn = Math.round((vn / maxN) * 100);
-              return `
+          const vn = s3.noise_counts_by_pii_type?.[t] || 0;
+          const wn = Math.round((vn / maxN) * 100);
+          return `
                 <div class="bar-row">
                   <span class="badge ${piiClass(t)}">${t}</span>
                   <div class="bar-track"><div class="bar-fill" style="width:${wn}%;background:#fbbf24;"></div></div>
                   <span class="muted">${vn.toLocaleString()}건</span>
                 </div>
               `;
-            }).join('')}
+        }).join('')}
             <div class="pill-row" style="margin-top:12px;">
               <span class="badge b-ok">오프셋 오류: ${s3.offset_integrity_failures}</span>
               <span class="badge b-ok">동일 개체 불일치: ${s3.canonical_consistency_failures}</span>
@@ -929,17 +1576,17 @@
           <div class="card">
             <h3>Step 5B · 3-Class 정책 라벨 분포 (총 ${s5.total_entities} 엔티티)</h3>
             ${actions.map(a => {
-              const cnt = s5.counts_by_action?.[a] || 0;
-              const pct = ((cnt / Math.max(1, s5.total_entities)) * 100).toFixed(1);
-              const w = Math.round((cnt / maxA) * 100);
-              return `
+          const cnt = s5.counts_by_action?.[a] || 0;
+          const pct = ((cnt / Math.max(1, s5.total_entities)) * 100).toFixed(1);
+          const w = Math.round((cnt / maxA) * 100);
+          return `
                 <div class="bar-row">
                   <span>${actionBadge(a)}</span>
                   <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${colors[a]};"></div></div>
                   <span class="muted">${cnt}개 (${pct}%)</span>
                 </div>
               `;
-            }).join('')}
+        }).join('')}
             <div class="pill-row" style="margin-top:10px;">
               <span class="badge b-info">평균 U_redact: ${s5.mean_u_redact}</span>
               <span class="badge b-info">평균 U_abstract: ${s5.mean_u_abstract}</span>
@@ -1010,6 +1657,344 @@
       `).join('');
     }
 
+    function renderSummaryKpi(steps) {
+      const bar = document.getElementById('summaryKpiBar');
+      const s6Rep = steps.find(x => x.step_key === 'step6_final')?.report;
+      const s6JudgedStep = steps.find(x => x.step_key === 'step6_judged');
+      const total = s6Rep ? s6Rep.total_judged : (s6JudgedStep?.record_count || 0);
+      if (!s6Rep) {
+        bar.innerHTML = `<div class="kpi-items"><span class="muted">Step 6 평가 데이터셋: <strong>${total}건</strong></span></div>`;
+        return;
+      }
+      const passPct = (s6Rep.pass_rate * 100).toFixed(1);
+      const edgePct = (100 - s6Rep.pass_rate * 100).toFixed(1);
+      const avgTotal = s6Rep.mean_scores?.total ?? '-';
+      bar.innerHTML = `
+        <div class="kpi-items">
+          <span class="kpi-metric">Step 6 전체<strong style="color:var(--accent);">${total}건</strong></span>
+          <span class="kpi-metric">PASS<strong style="color:var(--ok);">${s6Rep.pass_count}건 (${passPct}%)</strong></span>
+          <span class="kpi-metric">EDGE_CASE<strong style="color:var(--danger);">${s6Rep.edge_case_count}건 (${edgePct}%)</strong></span>
+          <span class="kpi-metric">루브릭 평균 총점<strong style="color:var(--text);">${avgTotal} / 15.0</strong></span>
+        </div>
+        <div class="pill-row" style="margin:0;">
+          <span class="badge b-danger">REDACT: 삭제</span>
+          <span class="badge b-warn">ABSTRACT: 가명화</span>
+          <span class="badge b-ok">RETAIN: 원본유지</span>
+        </div>
+      `;
+    }
+
+    function renderGatewayPreview(text, entities) {
+      if (!text) return '';
+      if (!Array.isArray(entities) || entities.length === 0) return esc(text);
+      const sorted = [...entities]
+        .filter(e => typeof e.start === 'number' && typeof e.end === 'number' && e.end > e.start)
+        .sort((a, b) => a.start - b.start);
+      const typeCounters = {};
+      const canonToken = {};
+      let html = '';
+      let cursor = 0;
+      for (const ent of sorted) {
+        if (ent.start < cursor) continue;
+        html += esc(text.slice(cursor, ent.start));
+        const val = esc(text.slice(ent.start, ent.end));
+        const eidAttr = ent.entity_id ? ` data-eid="${esc(ent.entity_id)}"` : '';
+        if (ent.action === 'REDACT') {
+          html += `<span class="pii-hl gw-redact"${eidAttr} title="${esc(ent.entity_id)} · REDACT (원본 삭제)">[REDACTED]</span>`;
+        } else if (ent.action === 'ABSTRACT') {
+          const cKey = ent.canonical_id || ent.entity_id;
+          if (!canonToken[cKey]) {
+            typeCounters[ent.type] = (typeCounters[ent.type] || 0) + 1;
+            canonToken[cKey] = `[${ent.type}_${typeCounters[ent.type]}]`;
+          }
+          html += `<span class="pii-hl gw-abstract"${eidAttr} title="${esc(ent.entity_id)} · ABSTRACT (가명화)">${esc(canonToken[cKey])}</span>`;
+        } else {
+          html += `<span class="pii-hl gw-retain"${eidAttr} title="${esc(ent.entity_id)} · RETAIN (원본 유지)">${val}</span>`;
+        }
+        cursor = ent.end;
+      }
+      html += esc(text.slice(cursor));
+      return html;
+    }
+
+    function scoreColorHex(score) {
+      if (score >= 4) return '#34d399';
+      if (score === 3) return '#fbbf24';
+      return '#f87171';
+    }
+
+    function bindSummaryCrossHighlight() {
+      const container = document.getElementById('summaryDetail');
+      if (!container) return;
+      const setFocus = (eid, scrollInto) => {
+        container.querySelectorAll('.is-focused').forEach(el => el.classList.remove('is-focused'));
+        if (!eid) return;
+        const targets = container.querySelectorAll(`[data-eid="${CSS.escape(eid)}"]`);
+        targets.forEach(el => el.classList.add('is-focused'));
+        if (scrollInto && targets.length > 0) {
+          targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      };
+      container.querySelectorAll('.pii-card[data-eid]').forEach(card => {
+        const eid = card.dataset.eid;
+        card.addEventListener('mouseenter', () => setFocus(eid, false));
+        card.addEventListener('mouseleave', () => setFocus(null, false));
+        card.addEventListener('click', () => setFocus(eid, true));
+      });
+      container.querySelectorAll('.pii-hl[data-eid]').forEach(span => {
+        const eid = span.dataset.eid;
+        span.addEventListener('mouseenter', () => setFocus(eid, false));
+        span.addEventListener('mouseleave', () => setFocus(null, false));
+        span.addEventListener('click', () => {
+          setFocus(eid, false);
+          const card = container.querySelector(`.pii-card[data-eid="${CSS.escape(eid)}"]`);
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+    }
+
+    window.setSummaryPreviewMode = function (mode) {
+      state.summaryPreviewMode = mode;
+      if (state.currentSummaryRec) renderSummaryDetail(state.currentSummaryRec);
+    };
+
+    window.jumpToEvolution = async function (docId) {
+      switchTab('evolution');
+      const fStep = document.getElementById('fStep');
+      if (fStep && Array.from(fStep.options).some(o => o.value === 'step6_judged' && !o.disabled)) {
+        fStep.value = 'step6_judged';
+      }
+      await selectDocument(docId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    function renderSummaryDetail(rec) {
+      state.currentSummaryRec = rec;
+      const pane = document.getElementById('summaryDetail');
+      if (!rec) {
+        pane.innerHTML = '<div class="card muted">표시할 Step 6 데이터가 없습니다.</div>';
+        return;
+      }
+      const ents = Array.isArray(rec.entities) ? rec.entities : [];
+      const v = rec.validation || {};
+      const sc = v.scores || {};
+      const isPass = v.status === 'PASS';
+      const reasons = Array.isArray(v.edge_case_reasons) ? v.edge_case_reasons : [];
+      const isPreview = state.summaryPreviewMode === 'gateway';
+      const taskLabel = TASK_LABELS[rec.task_type] || rec.task_type || '-';
+      const domainLabel = DOMAIN_SHORT[rec.domain] || rec.domain || '-';
+
+      const bodyHtml = isPreview
+        ? renderGatewayPreview(rec.text, ents)
+        : highlightSpans(rec.text, ents);
+
+      const piiCardsHtml = ents.length
+        ? ents.map(e => {
+          const val = (typeof e.start === 'number' && typeof e.end === 'number')
+            ? rec.text.slice(e.start, e.end) : '';
+          const os = e.oracle_score;
+          const originLabel = ORIGIN_LABELS[e.origin] || e.origin || '';
+          const originCls = e.origin === 'NOISE' ? 'b-warn' : (e.origin === 'CORE_AUGMENTED' ? 'b-purple' : 'b-wait');
+          const overrides = os ? [
+            os.t3_value_extraction_override ? '<span class="badge b-info">T3-RETAIN</span>' : '',
+            os.t4_exact_override ? '<span class="badge b-purple">T4-EM</span>' : '',
+            os.unused_semantic_redact_override ? '<span class="badge b-wait">SEM-REDACT</span>' : '',
+            os.dilution_abstract_override ? '<span class="badge b-warn">DIL-ABS</span>' : '',
+          ].filter(Boolean).join(' ') : '';
+          const scoreTxt = os
+            ? `U_redact <strong>${os.u_redact.toFixed(2)}</strong> · U_abstract <strong>${os.u_abstract.toFixed(2)}</strong>`
+            : 'SECURITY_RULE 강제 REDACT';
+          return `
+            <div class="pii-card" data-eid="${esc(e.entity_id)}">
+              <div class="pii-card-top">
+                <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                  <strong>${esc(e.entity_id)}</strong>
+                  <span class="badge ${piiClass(e.type)}">${esc(e.type)}</span>
+                  ${originLabel ? `<span class="badge ${originCls}">${esc(originLabel)}</span>` : ''}
+                </span>
+                <span>${actionBadge(e.action)}</span>
+              </div>
+              <div class="pii-card-val">${esc(val)}</div>
+              <div class="pii-card-foot">
+                <span>${scoreTxt}</span>
+                <span>${overrides}</span>
+              </div>
+            </div>
+          `;
+        }).join('')
+        : '<div class="muted">이 샘플에 등록된 PII 엔티티가 없습니다.</div>';
+
+      const rubricItems = [
+        { label: '1. 라벨링 적합성', val: sc.labeling ?? 0 },
+        { label: '2. 작업 충분성', val: sc.sufficiency ?? 0 },
+        { label: '3. 문맥 일관성', val: sc.consistency ?? 0 },
+      ];
+
+      pane.innerHTML = `
+        <div class="summary-top-grid">
+          <!-- Center: Task + Text with inline PII -->
+          <div class="card" style="margin-bottom:0;">
+            <div class="task-callout">
+              <div class="task-meta">
+                <span class="pill-row" style="margin:0;">
+                  <span class="badge b-warn" style="font-size:12px;">${esc(taskLabel)}</span>
+                  <span class="badge b-info">${esc(rec.sample_id)}</span>
+                  <span class="badge b-wait">${esc(domainLabel)} · ${esc(rec.split || '-')}</span>
+                </span>
+                <span class="muted" style="font-size:11.5px;">${esc(rec.doc_id)}</span>
+              </div>
+              <div class="task-q">${esc(rec.task_text)}</div>
+            </div>
+            <h3>
+              <span>본문 텍스트 (PII 표시)</span>
+              <span class="mode-switch">
+                <button class="mode-btn ${!isPreview ? 'active' : ''}" onclick="setSummaryPreviewMode('highlight')">원문 + PII 표시</button>
+                <button class="mode-btn ${isPreview ? 'active' : ''}" onclick="setSummaryPreviewMode('gateway')">게이트웨이 변환 미리보기</button>
+              </span>
+            </h3>
+            <div class="text-box">${bodyHtml}</div>
+          </div>
+
+          <!-- Right: PII List & Oracle Labeling -->
+          <div class="card" style="margin-bottom:0;">
+            <h3>
+              <span>PII 리스트 & 오라클 라벨링</span>
+              <span class="badge b-info">${ents.length}개</span>
+            </h3>
+            <div class="muted" style="font-size:11.5px; margin-bottom:8px;">
+              항목에 마우스를 올리거나 클릭하면 좌측 본문의 해당 PII가 함께 강조됩니다.
+            </div>
+            <div class="pii-list-scroll">${piiCardsHtml}</div>
+          </div>
+        </div>
+
+        <!-- Bottom: Rubric Evaluation Result -->
+        <div class="card" style="margin-bottom:0;">
+          <h3>
+            <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>Step 6 · 루브릭 평가 결과</span>
+              <span class="badge ${isPass ? 'b-ok' : 'b-danger'}" style="font-size:12px;">
+                ${isPass ? '✅ PASS' : '⚠️ EDGE_CASE (검수 필요)'} · 총점 ${sc.total ?? '-'} / 15
+              </span>
+              ${v.all_retain_sufficiency_override ? '<span class="badge b-purple">전원 RETAIN → 충분성 5점 보정</span>' : ''}
+            </span>
+            <button class="btn btn-sm" onclick="jumpToEvolution('${esc(rec.doc_id)}')">🔬 Step 1→6 상세 추적에서 보기</button>
+          </h3>
+          <div class="rubric-grid">
+            ${rubricItems.map(it => `
+              <div class="rubric-box">
+                <div class="r-head">
+                  <span>${esc(it.label)}</span>
+                  <span class="r-score" style="color:${scoreColorHex(it.val)};">${it.val} / 5</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:${Math.round(it.val * 20)}%;background:${scoreColorHex(it.val)};"></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          ${reasons.length ? `
+            <div class="pill-row" style="margin:6px 0 8px;">
+              <strong style="font-size:12px;color:var(--danger);">격리 사유:</strong>
+              ${reasons.map(rs => `<span class="badge b-danger">${esc(rs)}</span>`).join('')}
+            </div>
+          ` : ''}
+          ${v.reasoning ? `
+            <div class="noise-box" style="margin-top:8px; border-color:${isPass ? 'rgba(52,211,153,0.45)' : 'rgba(248,113,113,0.55)'}; background:${isPass ? 'rgba(52,211,153,0.07)' : 'rgba(248,113,113,0.08)'};">
+              <div style="font-weight:700;margin-bottom:4px;">Judge 평가 근거 (CoT)</div>
+              <div style="white-space:pre-wrap;">${esc(v.reasoning)}</div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+      bindSummaryCrossHighlight();
+    }
+
+    window.selectSummarySample = async function (recordId, docId) {
+      state.selectedSummaryId = recordId;
+      state.selectedSummaryDocId = docId;
+      document.querySelectorAll('.summary-item').forEach(el => {
+        el.classList.toggle('selected', el.dataset.rid === recordId);
+      });
+      const evo = await fetchJson(`/api/document/${encodeURIComponent(docId)}`);
+      const list = evo?.stages?.[state.summaryStep] || evo?.stages?.step6_judged || evo?.stages?.step6_final || [];
+      const matched = list.find(r => r.sample_id === recordId) || list[0] || null;
+      renderSummaryDetail(matched);
+    };
+
+    async function loadSummaryList(page = 1) {
+      state.summaryPage = page;
+      const steps = state.overview?.steps || [];
+      const hasJudged = steps.some(s => s.step_key === 'step6_judged' && s.available);
+      const hasFinal = steps.some(s => s.step_key === 'step6_final' && s.available);
+      state.summaryStep = hasJudged ? 'step6_judged' : (hasFinal ? 'step6_final' : 'step6_judged');
+
+      const params = new URLSearchParams({
+        step: state.summaryStep,
+        page: String(page),
+        page_size: '50',
+        status: document.getElementById('sStatus').value,
+        task_type: document.getElementById('sTask').value,
+        domain: document.getElementById('sDomain').value,
+        q: document.getElementById('sQuery').value,
+      });
+      const data = await fetchJson(`/api/documents?${params}`);
+      state.summaryTotal = data.total || 0;
+      state.summaryItems = data.items || [];
+      document.getElementById('sCountBadge').textContent = `${state.summaryTotal}건`;
+      const totalPages = Math.max(1, Math.ceil(state.summaryTotal / 50));
+      document.getElementById('sPageInfo').textContent = `${state.summaryPage} / ${totalPages}`;
+
+      const listEl = document.getElementById('summaryList');
+      if (!state.summaryItems.length) {
+        listEl.innerHTML = '<div class="muted" style="padding:12px;">조건에 맞는 Step 6 샘플이 없습니다.</div>';
+        document.getElementById('summaryDetail').innerHTML =
+          '<div class="card muted">선택 가능한 샘플이 없습니다. 좌측 필터를 조정해 주세요.</div>';
+        return;
+      }
+
+      // Left list intentionally omits PII type chips for clean scannability.
+      listEl.innerHTML = state.summaryItems.map(item => {
+        const isSel = state.selectedSummaryId === item.record_id;
+        const stBadge = item.validation_status === 'PASS'
+          ? '<span class="badge b-ok">PASS</span>'
+          : (item.validation_status === 'EDGE_CASE' ? '<span class="badge b-danger">EDGE</span>' : '');
+        const tLabel = TASK_LABELS[item.task_type] || item.task_type || '-';
+        const dLabel = DOMAIN_SHORT[item.domain] || item.domain || '-';
+        return `
+          <div class="summary-item ${isSel ? 'selected' : ''}" data-rid="${esc(item.record_id)}"
+               onclick="selectSummarySample('${esc(item.record_id)}', '${esc(item.doc_id)}')">
+            <div class="s-top">
+              <span>${esc(item.record_id)}</span>
+              ${stBadge}
+            </div>
+            <div class="s-sub">
+              <span class="badge b-warn">${esc(tLabel)}</span>
+              <span>${esc(dLabel)}</span>
+              <span>· PII ${item.entity_count}개</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const stillVisible = state.summaryItems.some(i => i.record_id === state.selectedSummaryId);
+      if (!stillVisible) {
+        const first = state.summaryItems[0];
+        await selectSummarySample(first.record_id, first.doc_id);
+      }
+    }
+
+    function switchTab(target) {
+      state.activeTab = target;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === target);
+      });
+      ['summary', 'evolution', 'overview', 'fields'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
+      });
+      document.getElementById('stepStrip').classList.toggle('hidden', target === 'summary');
+    }
+
     async function init(isReload = false) {
       if (STATIC_DATA) {
         const banner = document.getElementById('staticBanner');
@@ -1033,24 +2018,47 @@
       state.overview = overview;
       renderStepStrip(overview.steps);
       populateStepSelectors(overview.steps);
+      renderSummaryKpi(overview.steps);
       renderOverviewTab(overview.steps);
+      await loadSummaryList(1);
       await loadDocList(1);
       await loadFieldExplorer(1);
+      switchTab(state.activeTab);
     }
 
     // Tabs
     document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const target = btn.dataset.tab;
-        ['evolution', 'overview', 'fields'].forEach(t => {
-          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
-        });
-      });
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Filters & actions
+    // Summary Main Tab filters & actions
+    ['sStatus', 'sTask', 'sDomain'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        state.selectedSummaryId = null;
+        loadSummaryList(1);
+      });
+    });
+    let sQTimer = null;
+    document.getElementById('sQuery').addEventListener('input', () => {
+      clearTimeout(sQTimer);
+      sQTimer = setTimeout(() => { state.selectedSummaryId = null; loadSummaryList(1); }, 220);
+    });
+    document.getElementById('sPrevPage').addEventListener('click', () => {
+      if (state.summaryPage > 1) loadSummaryList(state.summaryPage - 1);
+    });
+    document.getElementById('sNextPage').addEventListener('click', () => {
+      const maxP = Math.max(1, Math.ceil(state.summaryTotal / 50));
+      if (state.summaryPage < maxP) loadSummaryList(state.summaryPage + 1);
+    });
+    document.getElementById('sRandomBtn').addEventListener('click', async () => {
+      if (!state.summaryItems.length) return;
+      const pick = state.summaryItems[Math.floor(Math.random() * state.summaryItems.length)];
+      await selectSummarySample(pick.record_id, pick.doc_id);
+      const itemEl = document.querySelector(`.summary-item[data-rid="${CSS.escape(pick.record_id)}"]`);
+      if (itemEl) itemEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    // Evolution Tab filters & actions
     ['fStep', 'fDomain', 'fSplit', 'fPiiType', 'fTaskType', 'fAction', 'fOnlyAug', 'fOnlyPii'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
         state.selectedDocId = null;
@@ -1082,11 +2090,12 @@
     });
     document.getElementById('reloadBtn').addEventListener('click', () => {
       if (STATIC_DATA) {
-        ['fQuery', 'fDomain', 'fSplit', 'fPiiType', 'fTaskType', 'fAction'].forEach(id => {
+        ['sQuery', 'sStatus', 'sTask', 'sDomain', 'fQuery', 'fDomain', 'fSplit', 'fPiiType', 'fTaskType', 'fAction'].forEach(id => {
           document.getElementById(id).value = '';
         });
         document.getElementById('fOnlyAug').checked = false;
         document.getElementById('fOnlyPii').checked = false;
+        state.selectedSummaryId = null;
         state.selectedDocId = null;
       }
       init(true);
@@ -1095,4 +2104,5 @@
     init(false);
   </script>
 </body>
+
 </html>

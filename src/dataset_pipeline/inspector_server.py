@@ -111,6 +111,7 @@ class InspectorRequestHandler(BaseHTTPRequestHandler):
             query=params.get("q", [""])[0],
             only_with_pii=_parse_bool(params, "only_with_pii"),
             only_augmented=_parse_bool(params, "only_augmented"),
+            status=params.get("status", [""])[0],
         )
         self._send_json(payload)
 

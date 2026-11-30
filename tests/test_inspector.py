@@ -163,6 +163,19 @@ def test_inspector_http_server_serves_ui_and_json_apis(tmp_path: Path) -> None:
             assert resp.status == 200
             html_body = resp.read().decode("utf-8")
             assert "Task-Aware PII Dataset Inspector" in html_body
+            assert 'id="tab-summary"' in html_body
+
+        with urllib.request.urlopen(
+            f"{base_url}/api/documents?step=step6_final&status=PASS"
+        ) as resp:
+            passed = json.loads(resp.read().decode("utf-8"))
+            assert passed["total"] == 1
+
+        with urllib.request.urlopen(
+            f"{base_url}/api/documents?step=step6_final&status=EDGE_CASE"
+        ) as resp:
+            edges = json.loads(resp.read().decode("utf-8"))
+            assert edges["total"] == 0
 
         with urllib.request.urlopen(f"{base_url}/api/documents?step=step3&pii_type=PERSON") as resp:
             docs = json.loads(resp.read().decode("utf-8"))

@@ -334,6 +334,7 @@ class PipelineCatalog:
         q_lower: str,
         only_with_pii: bool,
         only_augmented: bool,
+        status: str = "",
     ) -> bool:
         """Evaluate whether a row satisfies all active UI query filters."""
         if (domain and row.domain != domain) or (split and row.split != split):
@@ -341,6 +342,8 @@ class PipelineCatalog:
         if pii_type and pii_type not in row.pii_types:
             return False
         if task_type and row.task_type != task_type:
+            return False
+        if status and row.validation_status != status:
             return False
         if (action and action not in row.actions) or (only_with_pii and row.entity_count == 0):
             return False
@@ -364,6 +367,7 @@ class PipelineCatalog:
         query: str = "",
         only_with_pii: bool = False,
         only_augmented: bool = False,
+        status: str = "",
     ) -> dict[str, Any]:
         """Return paginated, filtered metadata rows for the requested step."""
         idx = self._indexes.get(step_key)
@@ -376,7 +380,7 @@ class PipelineCatalog:
             for row in idx.rows
             if self._matches_filters(
                 row, domain, split, pii_type, task_type, action,
-                q_lower, only_with_pii, only_augmented,
+                q_lower, only_with_pii, only_augmented, status,
             )
         ]
         safe_page = max(1, page)
