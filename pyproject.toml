@@ -1,0 +1,75 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "task-aware-pii-gateway"
+version = "0.1.0"
+description = "Offline dataset pipeline for Task-Aware Multimodal PII Gateway"
+readme = "DATASET_PIPELINE_SPEC.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "datasets>=2.20.0",
+    "kiwipiepy>=0.18.0",
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "mypy>=1.11.0",
+    "pytest>=8.3.0",
+    "ruff>=0.6.0",
+]
+ner = [
+    "torch>=2.3.0",
+    "transformers>=4.42.0",
+]
+synth = [
+    "faker>=28.0.0",
+    "google-genai>=1.0.0",
+]
+oracle = [
+    "bert-score>=0.3.13",
+    "korouge-score>=0.1.4",
+    "mlx-lm>=0.20.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dataset_pipeline"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "T20"]
+ignore = []
+
+[tool.ruff.lint.isort]
+known-first-party = ["dataset_pipeline"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = [
+    "bert_score.*",
+    "datasets.*",
+    "faker.*",
+    "google.*",
+    "kiwipiepy.*",
+    "korouge_score.*",
+    "mlx_lm.*",
+    "torch.*",
+    "transformers.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

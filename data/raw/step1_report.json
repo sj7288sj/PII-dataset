@@ -1,0 +1,72 @@
+{
+  "total_chunks": 8994,
+  "total_unique_groups": 1613,
+  "max_total_cap": 9000,
+  "group_overlap_across_splits": 0,
+  "html_tag_residual_chunks": 0,
+  "control_char_residual_chunks": 0,
+  "counts_by_domain": {
+    "RESUME": 4498,
+    "TRADE_CONTRACT": 4496
+  },
+  "counts_by_split": {
+    "test": 904,
+    "train": 7223,
+    "val": 867
+  },
+  "groups_by_split": {
+    "test": 162,
+    "train": 1289,
+    "val": 162
+  },
+  "length_summary": {
+    "min_chars": 120,
+    "p25_chars": 283,
+    "median_chars": 348,
+    "p75_chars": 397,
+    "p95_chars": 443,
+    "max_chars": 707
+  },
+  "rough_pii_pattern_doc_counts": {
+    "phone_like": 520,
+    "email_like": 822,
+    "account_or_ref_like": 589,
+    "date_or_dob_like": 4283,
+    "university_like": 1090,
+    "company_like": 431,
+    "address_like": 711,
+    "masked_marker_like": 6543
+  },
+  "per_dataset": [
+    {
+      "dataset_id": "lablup/tariff_trade_domain.synthetic_trade_email_kie_kr",
+      "domain": "TRADE_CONTRACT",
+      "rows_scanned": 814,
+      "unique_source_groups": 775,
+      "duplicate_source_rows_skipped": 27,
+      "chunks_emitted": 4496,
+      "duplicate_chunks_skipped": 3,
+      "short_or_invalid_chunks_dropped": 417
+    },
+    {
+      "dataset_id": "lumo-947/resume-matching-dataset-v2",
+      "domain": "RESUME",
+      "rows_scanned": 396,
+      "unique_source_groups": 396,
+      "duplicate_source_rows_skipped": 0,
+      "chunks_emitted": 3000,
+      "duplicate_chunks_skipped": 0,
+      "short_or_invalid_chunks_dropped": 0
+    },
+    {
+      "dataset_id": "recuse/resume-jd-match-kr",
+      "domain": "RESUME",
+      "rows_scanned": 548,
+      "unique_source_groups": 442,
+      "duplicate_source_rows_skipped": 102,
+      "chunks_emitted": 1498,
+      "duplicate_chunks_skipped": 0,
+      "short_or_invalid_chunks_dropped": 26
+    }
+  ]
+}

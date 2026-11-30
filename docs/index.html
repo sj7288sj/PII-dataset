@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task-Aware PII Dataset Inspector (Step 1 ~ 6)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162033;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand .tag {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn, .btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .tab-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    main { padding: 18px 20px 40px; max-width: 1680px; margin: 0 auto; }
+    .hidden { display: none !important; }
+
+    /* Step Strip */
+    .step-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .step-chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .step-chip.ready { border-left: 3px solid var(--ok); }
+    .step-chip.pending { opacity: 0.62; border-left: 3px solid var(--border); }
+    .step-chip .st-title { font-size: 12.5px; font-weight: 700; display: flex; justify-content: space-between; gap: 6px; }
+    .step-chip .st-meta { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .badge {
+      display: inline-block; padding: 1px 7px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap;
+    }
+    .b-ok { background: rgba(52, 211, 153, 0.16); color: var(--ok); }
+    .b-wait { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
+    .b-warn { background: rgba(251, 191, 36, 0.18); color: var(--warn); }
+    .b-danger { background: rgba(248, 113, 113, 0.18); color: var(--danger); }
+    .b-info { background: var(--accent-soft); color: var(--accent); }
+    .b-purple { background: rgba(192, 132, 252, 0.18); color: var(--purple); }
+
+    /* Layout for Evolution Tab */
+    .split-layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 1020px) { .split-layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .card h2, .card h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .filters input, .filters select {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px;
+      padding: 6px 8px; font-size: 12.5px;
+    }
+    .filters .full { grid-column: 1 / -1; }
+    .check-row { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 10px; flex-wrap: wrap; }
+    .doc-list { display: flex; flex-direction: column; gap: 6px; max-height: 68vh; overflow-y: auto; padding-right: 2px; }
+    .doc-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      cursor: pointer;
+      transition: border-color 0.12s ease;
+    }
+    .doc-item:hover, .doc-item.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .doc-item .row-top { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; }
+    .doc-item .row-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: var(--muted); }
+
+    /* Highlighted text & PII chips */
+    .text-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13.5px;
+      line-height: 1.75;
+    }
+    .pii-hl {
+      padding: 1px 4px;
+      border-radius: 5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      display: inline;
+    }
+    .pii-tag {
+      font-size: 10px;
+      font-weight: 700;
+      margin-left: 3px;
+      padding: 0 4px;
+      border-radius: 4px;
+      vertical-align: middle;
+      opacity: 0.92;
+    }
+    .t-PERSON { background: rgba(34, 211, 238, 0.18); border-color: rgba(34, 211, 238, 0.45); color: #67e8f9; }
+    .t-AFFILIATION { background: rgba(192, 132, 252, 0.18); border-color: rgba(192, 132, 252, 0.45); color: #d8b4fe; }
+    .t-PHONE { background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+    .t-EMAIL { background: rgba(96, 165, 250, 0.18); border-color: rgba(96, 165, 250, 0.45); color: #93c5fd; }
+    .t-ADDRESS { background: rgba(251, 191, 36, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    .t-DATE_OF_BIRTH { background: rgba(244, 114, 182, 0.18); border-color: rgba(244, 114, 182, 0.45); color: #f9a8d4; }
+    .t-BANK_ACCOUNT { background: rgba(251, 113, 133, 0.2); border-color: rgba(251, 113, 133, 0.5); color: #fda4af; }
+    .t-HIGH_RISK { background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.6); color: #fca5a5; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); }
+    .arrow { color: var(--accent); font-weight: 700; padding: 0 4px; }
+    .noise-box {
+      margin-top: 10px; padding: 10px 12px; border-radius: 8px;
+      background: rgba(251, 191, 36, 0.08); border: 1px dashed rgba(251, 191, 36, 0.45);
+      font-size: 13px;
+    }
+
+    /* JSON viewer */
+    pre.json-pre {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      overflow-x: auto;
+      max-height: 360px;
+      margin: 8px 0 0;
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+    .bar-row { display: grid; grid-template-columns: 125px 1fr 110px; gap: 10px; align-items: center; margin: 6px 0; font-size: 12px; }
+    .bar-track { background: var(--bg); height: 12px; border-radius: 6px; overflow: hidden; display: flex; }
+    .bar-fill { height: 100%; border-radius: 6px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+    .legend { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Task-Aware PII Dataset Inspector</h1>
+      <span class="tag">Step 1 → Step 6</span>
+    </div>
+    <nav>
+      <button class="tab-btn active" data-tab="evolution">🔬 문서 변화 추적 (Step 1→6)</button>
+      <button class="tab-btn" data-tab="overview">📊 파이프라인 개요 & 리포트</button>
+      <button class="tab-btn" data-tab="fields">🗂️ JSON 필드 탐색기</button>
+    </nav>
+    <div>
+      <button class="btn" id="reloadBtn">🔄 인덱스 새로고침</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="staticBanner" class="card hidden" style="border-left:3px solid var(--accent); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"></div>
+    <div id="stepStrip" class="step-strip"></div>
+
+    <!-- TAB 1: Document Evolution -->
+    <section id="tab-evolution">
+      <div class="split-layout">
+        <aside class="card">
+          <h2>
+            문서 목록
+            <button class="btn btn-sm" id="randomBtn">🎲 랜덤</button>
+          </h2>
+          <div class="filters">
+            <select id="fStep" class="full"></select>
+            <input id="fQuery" class="full" placeholder="doc_id / group_id 검색 (예: DOC_000001)" />
+            <select id="fDomain">
+              <option value="">전체 도메인</option>
+              <option value="RESUME">RESUME</option>
+              <option value="TRADE_CONTRACT">TRADE_CONTRACT</option>
+            </select>
+            <select id="fSplit">
+              <option value="">전체 분할</option>
+              <option value="train">train</option>
+              <option value="val">val</option>
+              <option value="test">test</option>
+            </select>
+            <select id="fPiiType" class="full">
+              <option value="">전체 PII 유형 (12종)</option>
+              <option value="PERSON">PERSON</option>
+              <option value="AFFILIATION">AFFILIATION</option>
+              <option value="PHONE">PHONE</option>
+              <option value="EMAIL">EMAIL</option>
+              <option value="ADDRESS">ADDRESS</option>
+              <option value="DATE_OF_BIRTH">DATE_OF_BIRTH</option>
+              <option value="BANK_ACCOUNT">BANK_ACCOUNT</option>
+              <option value="CARD_NUMBER">CARD_NUMBER (고위험)</option>
+              <option value="DRIVER_LICENSE">DRIVER_LICENSE (고위험)</option>
+              <option value="RRN">RRN (고위험)</option>
+              <option value="FOREIGNER_ID">FOREIGNER_ID (고위험)</option>
+              <option value="PASSPORT">PASSPORT (고위험)</option>
+            </select>
+            <select id="fTaskType">
+              <option value="">Task (Step 4+)</option>
+              <option value="T1">T1 요약</option>
+              <option value="T2">T2 교정·재작성</option>
+              <option value="T3">T3 정보 추출</option>
+              <option value="T4">T4 조건 검증</option>
+              <option value="T5">T5 비교·관계 분석</option>
+            </select>
+            <select id="fAction">
+              <option value="">정책 (Step 5+)</option>
+              <option value="REDACT">REDACT</option>
+              <option value="ABSTRACT">ABSTRACT</option>
+              <option value="RETAIN">RETAIN</option>
+            </select>
+          </div>
+          <div class="check-row">
+            <label><input type="checkbox" id="fOnlyAug" /> 희소 보강 포함만</label>
+            <label><input type="checkbox" id="fOnlyPii" /> PII 포함만</label>
+          </div>
+          <div id="docList" class="doc-list"></div>
+          <div class="pager">
+            <button class="btn btn-sm" id="prevPage">이전</button>
+            <span id="pageInfo">-</span>
+            <button class="btn btn-sm" id="nextPage">다음</button>
+          </div>
+        </aside>
+
+        <div id="evolutionPane">
+          <div class="card muted">좌측 목록에서 문서를 선택하면 Step 1 → Step 6 변화 과정을 확인할 수 있습니다.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Overview & Reports -->
+    <section id="tab-overview" class="hidden">
+      <div id="overviewCharts" class="grid-2"></div>
+      <div id="overviewReports" class="grid-2"></div>
+    </section>
+
+    <!-- TAB 3: JSON Field Explorer -->
+    <section id="tab-fields" class="hidden">
+      <div class="card">
+        <h2>
+          JSONL 스키마 & 원시 레코드 열람
+          <span style="display:flex; gap:8px; align-items:center;">
+            <select id="fieldStepSelect" class="btn btn-sm"></select>
+            <input id="fieldFilterInput" placeholder="필드명 필터 (예: entities, injected_noise)" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;" />
+          </span>
+        </h2>
+        <div id="fieldSchemaTable"></div>
+      </div>
+      <div class="card">
+        <h2>
+          레코드 원시 JSON 보기
+          <span style="display:flex; gap:8px; align-items:center;">
+            <button class="btn btn-sm" id="fPrevBtn">이전</button>
+            <span id="fPageInfo" class="muted">-</span>
+            <button class="btn btn-sm" id="fNextBtn">다음</button>
+          </span>
+        </h2>
+        <div id="fieldRecordsContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./pilot_data.js"></script>
+  <script>
+    const STATIC_DATA = window.__STATIC_INSPECTOR_DATA__ || null;
+    const HIGH_RISK = new Set(['RRN', 'FOREIGNER_ID', 'PASSPORT', 'DRIVER_LICENSE', 'CARD_NUMBER']);
+    const state = {
+      overview: null,
+      page: 1,
+      total: 0,
+      selectedDocId: null,
+      fieldPage: 1,
+      fieldTotal: 0,
+    };
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function piiClass(type) {
+      return HIGH_RISK.has(type) ? 't-HIGH_RISK' : `t-${type}`;
+    }
+
+    function actionBadge(action) {
+      if (action === 'REDACT') return '<span class="badge b-danger">REDACT</span>';
+      if (action === 'ABSTRACT') return '<span class="badge b-warn">ABSTRACT</span>';
+      if (action === 'RETAIN') return '<span class="badge b-ok">RETAIN</span>';
+      return '';
+    }
+
+    function highlightSpans(text, entities) {
+      if (!text) return '';
+      if (!Array.isArray(entities) || entities.length === 0) return esc(text);
+      const sorted = [...entities]
+        .filter(e => typeof e.start === 'number' && typeof e.end === 'number' && e.end > e.start)
+        .sort((a, b) => a.start - b.start);
+      let html = '';
+      let cursor = 0;
+      for (const ent of sorted) {
+        if (ent.start < cursor) continue;
+        html += esc(text.slice(cursor, ent.start));
+        const val = esc(text.slice(ent.start, ent.end));
+        const cls = piiClass(ent.type);
+        const title = [
+          ent.entity_id,
+          ent.type,
+          ent.canonical_id ? `canon=${ent.canonical_id}` : '',
+          ent.detection_method || ent.origin || '',
+          ent.action ? `action=${ent.action}` : '',
+          typeof ent.confidence === 'number' ? `conf=${ent.confidence}` : '',
+          `[${ent.start}:${ent.end}]`
+        ].filter(Boolean).join(' | ');
+        const tagExtra = ent.action ? `·${ent.action}` : '';
+        html += `<span class="pii-hl ${cls}" title="${esc(title)}">${val}<span class="pii-tag ${cls}">${esc(ent.type)}${esc(tagExtra)}</span></span>`;
+        cursor = ent.end;
+      }
+      html += esc(text.slice(cursor));
+      return html;
+    }
+
+    function renderJsonToggle(id, obj) {
+      return `
+        <div style="margin-top:10px;">
+          <button class="btn btn-sm" onclick="togglePre('${id}')">{ } Raw JSON 필드 보기 / 숨기기</button>
+          <pre id="${id}" class="json-pre hidden">${esc(JSON.stringify(obj, null, 2))}</pre>
+        </div>
+      `;
+    }
+
+    window.togglePre = function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden');
+    };
+
+    function resolveStaticApi(url) {
+      const [path, queryStr = ''] = url.split('?');
+      const params = new URLSearchParams(queryStr);
+      if (path === '/api/overview' || path === '/api/reload') {
+        return STATIC_DATA.overview;
+      }
+      if (path === '/api/documents') {
+        const step = params.get('step') || 'step3';
+        const rows = STATIC_DATA.lists?.[step];
+        if (!Array.isArray(rows)) return { step_key: step, available: false, total: 0, items: [] };
+        const domain = params.get('domain') || '';
+        const split = params.get('split') || '';
+        const pii = params.get('pii_type') || '';
+        const task = params.get('task_type') || '';
+        const action = params.get('action') || '';
+        const q = (params.get('q') || '').trim().toLowerCase();
+        const onlyPii = params.get('only_with_pii') === 'true';
+        const onlyAug = params.get('only_augmented') === 'true';
+        const filtered = rows.filter(r => {
+          if (domain && r.domain !== domain) return false;
+          if (split && r.split !== split) return false;
+          if (pii && !(r.pii_types || []).includes(pii)) return false;
+          if (task && r.task_type !== task) return false;
+          if (action && !(r.actions || []).includes(action)) return false;
+          if (onlyPii && (r.entity_count || 0) === 0) return false;
+          if (onlyAug && !r.has_augmented) return false;
+          if (q && !`${r.record_id} ${r.doc_id} ${r.group_id}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        const page = Math.max(1, parseInt(params.get('page') || '1', 10));
+        const size = Math.max(1, Math.min(100, parseInt(params.get('page_size') || '25', 10)));
+        const start = (page - 1) * size;
+        return { step_key: step, available: true, total: filtered.length, page, page_size: size, items: filtered.slice(start, start + size) };
+      }
+      if (path.startsWith('/api/document/')) {
+        const docId = decodeURIComponent(path.slice('/api/document/'.length));
+        return STATIC_DATA.documents?.[docId] || { doc_id: docId, group_id: '', stages: {}, step2_to_step3_diffs: [] };
+      }
+      if (path.startsWith('/api/fields/')) {
+        const stepKey = decodeURIComponent(path.slice('/api/fields/'.length));
+        const entry = STATIC_DATA.fields?.[stepKey];
+        if (!entry || !entry.available) return { step_key: stepKey, available: false, fields: [], records: [], total: 0 };
+        const page = Math.max(1, parseInt(params.get('page') || '1', 10));
+        const size = Math.max(1, Math.min(50, parseInt(params.get('page_size') || '10', 10)));
+        const recs = [];
+        for (const docObj of Object.values(STATIC_DATA.documents || {})) {
+          const stVal = docObj.stages?.[stepKey];
+          if (Array.isArray(stVal)) recs.push(...stVal);
+          else if (stVal && typeof stVal === 'object') recs.push(stVal);
+        }
+        const start = (page - 1) * size;
+        return { step_key: stepKey, available: true, total: recs.length, page, page_size: size, fields: entry.fields || [], records: recs.slice(start, start + size) };
+      }
+      return { error: 'Not found' };
+    }
+
+    async function fetchJson(url, opts) {
+      if (STATIC_DATA) return resolveStaticApi(url);
+      const resp = await fetch(url, opts);
+      return await resp.json();
+    }
+
+    function renderStepStrip(steps) {
+      const container = document.getElementById('stepStrip');
+      container.innerHTML = steps.map(st => `
+        <div class="step-chip ${st.available ? 'ready' : 'pending'}">
+          <div class="st-title">
+            <span>${esc(st.title)}</span>
+            <span class="badge ${st.available ? 'b-ok' : 'b-wait'}">${st.available ? '준비됨' : '대기'}</span>
+          </div>
+          <div class="st-meta">
+            ${st.available
+              ? `${st.record_count.toLocaleString()}건 · ${st.file_size_mb} MB`
+              : `${esc(st.jsonl_relpath)} 미생성`}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function populateStepSelectors(steps) {
+      const fStep = document.getElementById('fStep');
+      const preferred = STATIC_DATA?.meta?.default_step || 'step6_judged';
+      const prevF = fStep.value || preferred;
+      const docSteps = steps.filter(s => s.step_key !== 'noise_pool');
+      fStep.innerHTML = docSteps.map(s =>
+        `<option value="${esc(s.step_key)}" ${s.available ? '' : 'disabled'}>${esc(s.title)} ${s.available ? `(${s.record_count.toLocaleString()})` : '(미생성/비공개)'}</option>`
+      ).join('');
+      const hasPrev = docSteps.some(s => s.step_key === prevF && s.available);
+      if (hasPrev) {
+        fStep.value = prevF;
+      } else {
+        const firstAvail = docSteps.find(s => s.available);
+        if (firstAvail) fStep.value = firstAvail.step_key;
+      }
+
+      const fieldSel = document.getElementById('fieldStepSelect');
+      const prevField = fieldSel.value || preferred;
+      fieldSel.innerHTML = steps.map(s =>
+        `<option value="${esc(s.step_key)}" ${s.available ? '' : 'disabled'}>${esc(s.title)} ${s.available ? `(${s.record_count.toLocaleString()})` : '(미생성/비공개)'}</option>`
+      ).join('');
+      if (steps.some(s => s.step_key === prevField && s.available)) {
+        fieldSel.value = prevField;
+      } else {
+        const firstFieldAvail = steps.find(s => s.available);
+        if (firstFieldAvail) fieldSel.value = firstFieldAvail.step_key;
+      }
+    }
+
+    async function loadDocList(page = 1) {
+      state.page = page;
+      const params = new URLSearchParams({
+        step: document.getElementById('fStep').value || 'step3',
+        page: String(page),
+        page_size: '25',
+        domain: document.getElementById('fDomain').value,
+        split: document.getElementById('fSplit').value,
+        pii_type: document.getElementById('fPiiType').value,
+        task_type: document.getElementById('fTaskType').value,
+        action: document.getElementById('fAction').value,
+        q: document.getElementById('fQuery').value,
+        only_augmented: String(document.getElementById('fOnlyAug').checked),
+        only_with_pii: String(document.getElementById('fOnlyPii').checked),
+      });
+      const data = await fetchJson(`/api/documents?${params}`);
+      state.total = data.total || 0;
+      const totalPages = Math.max(1, Math.ceil(state.total / 25));
+      document.getElementById('pageInfo').textContent = `${state.page} / ${totalPages} (총 ${state.total.toLocaleString()}건)`;
+
+      const listEl = document.getElementById('docList');
+      if (!data.items || data.items.length === 0) {
+        listEl.innerHTML = '<div class="muted" style="padding:12px;">조건에 맞는 문서가 없습니다.</div>';
+        return;
+      }
+      listEl.innerHTML = data.items.map(item => `
+        <div class="doc-item ${state.selectedDocId === item.doc_id ? 'selected' : ''}" onclick="selectDocument('${esc(item.doc_id)}')">
+          <div class="row-top">
+            <span>${esc(item.record_id)}</span>
+            <span class="badge b-info">${esc(item.split || '-')}</span>
+          </div>
+          <div class="row-sub">
+            <span>${esc(item.group_id)}</span>
+            <span>· ${esc(item.domain)}</span>
+            <span>· 엔티티 ${item.entity_count}</span>
+            ${item.has_augmented ? '<span class="badge b-purple">AUG</span>' : ''}
+            ${item.task_type ? `<span class="badge b-warn">${esc(item.task_type)}</span>` : ''}
+            ${item.validation_status === 'PASS' ? '<span class="badge b-ok">PASS</span>' : ''}
+            ${item.validation_status === 'EDGE_CASE' ? '<span class="badge b-danger">EDGE</span>' : ''}
+          </div>
+          <div class="pill-row">
+            ${(item.pii_types || []).map(t => `<span class="badge ${piiClass(t)}">${esc(t)}</span>`).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      if (!state.selectedDocId && data.items.length > 0) {
+        selectDocument(data.items[0].doc_id);
+      }
+    }
+
+    window.selectDocument = async function(docId) {
+      state.selectedDocId = docId;
+      document.querySelectorAll('.doc-item').forEach(el => {
+        el.classList.toggle('selected', el.textContent.includes(docId));
+      });
+      const data = await fetchJson(`/api/document/${encodeURIComponent(docId)}`);
+      renderEvolution(data);
+    };
+
+    function renderEvolution(data) {
+      const pane = document.getElementById('evolutionPane');
+      const s = data.stages || {};
+      const base = s.step3 || s.step2 || s.step1 || {};
+
+      let html = `
+        <div class="card">
+          <h2>
+            <span>📄 ${esc(data.doc_id)} <span class="muted">(${esc(data.group_id || '-')})</span></span>
+            <span class="pill-row" style="margin:0;">
+              ${base.domain ? `<span class="badge b-info">${esc(base.domain)}</span>` : ''}
+              ${base.split ? `<span class="badge b-ok">${esc(base.split)}</span>` : ''}
+              ${base.source_dataset ? `<span class="badge b-wait">${esc(base.source_dataset)}</span>` : ''}
+            </span>
+          </h2>
+          <div class="legend">
+            <span class="badge t-PERSON">PERSON</span>
+            <span class="badge t-AFFILIATION">AFFILIATION</span>
+            <span class="badge t-PHONE">PHONE</span>
+            <span class="badge t-EMAIL">EMAIL</span>
+            <span class="badge t-ADDRESS">ADDRESS</span>
+            <span class="badge t-DATE_OF_BIRTH">DATE_OF_BIRTH</span>
+            <span class="badge t-BANK_ACCOUNT">BANK_ACCOUNT</span>
+            <span class="badge t-HIGH_RISK">HIGH_RISK 5종</span>
+          </div>
+        </div>
+      `;
+
+      // Step 1
+      if (s.step1) {
+        html += `
+          <div class="card">
+            <h3>
+              <span>Step 1 · 원천 정제·청킹 <span class="muted">(raw_documents.jsonl)</span></span>
+              <span class="badge b-wait">chunk ${s.step1.chunk_index + 1}/${s.step1.total_chunks_in_group} · ${s.step1.char_length}자 · col=${esc(s.step1.source_column)}</span>
+            </h3>
+            <div class="text-box">${esc(s.step1.raw_text)}</div>
+            ${renderJsonToggle('json-s1', s.step1)}
+          </div>
+        `;
+      }
+
+      // Step 2
+      if (s.step2) {
+        const excl = s.step2.excluded_out_of_scope_counts || {};
+        const exclBadges = Object.entries(excl).map(([k, v]) => `<span class="badge b-wait">제외 ${esc(k)}: ${v}</span>`).join('');
+        html += `
+          <div class="card">
+            <h3>
+              <span>Step 2 · NER+Regex 탐지 및 12종 정제 <span class="muted">(step2_detected.jsonl)</span></span>
+              <span><span class="badge b-info">탐지 엔티티 ${(s.step2.entities || []).length}개</span> ${exclBadges}</span>
+            </h3>
+            <div class="text-box">${highlightSpans(s.step2.raw_text, s.step2.entities)}</div>
+            ${renderJsonToggle('json-s2', s.step2)}
+          </div>
+        `;
+      }
+
+      // Step 3
+      if (s.step3) {
+        const diffs = data.step2_to_step3_diffs || [];
+        const diffRows = diffs.map(d => `
+          <tr>
+            <td><strong>${esc(d.entity_id)}</strong> / ${esc(d.canonical_id)}</td>
+            <td><span class="badge ${piiClass(d.type)}">${esc(d.type)}</span></td>
+            <td><span class="badge ${d.origin === 'CORE_AUGMENTED' ? 'b-purple' : 'b-ok'}">${esc(d.origin)}</span></td>
+            <td>${d.before_value ? esc(d.before_value) : '<span class="muted">(신규 보강)</span>'} <span class="arrow">→</span> <strong>${esc(d.after_value)}</strong></td>
+            <td class="muted">[${d.step3_span[0]}:${d.step3_span[1]}]</td>
+          </tr>
+        `).join('');
+
+        const noise = s.step3.injected_noise;
+        const noiseEntity = noise ? [{
+          entity_id: noise.pii_noise.entity_id,
+          type: noise.pii_noise.type,
+          start: noise.pii_noise.start_in_noise,
+          end: noise.pii_noise.end_in_noise,
+        }] : [];
+
+        html += `
+          <div class="card">
+            <h3>
+              <span>Step 3 · 가상 PII 치환 · 희소 보강 · 노이즈 결합 <span class="muted">(step3_virtualized.jsonl)</span></span>
+              <span class="badge b-ok">본문 엔티티 ${(s.step3.entities || []).length}개 + 노이즈 1개</span>
+            </h3>
+            <div class="text-box">${highlightSpans(s.step3.text, s.step3.entities)}</div>
+            ${noise ? `
+              <div class="noise-box">
+                <div style="margin-bottom:4px;">
+                  <strong>주입 배경 노이즈</strong> <span class="badge b-warn">${esc(noise.noise_id)}</span>
+                  <span class="badge ${piiClass(noise.pii_noise.type)}">${esc(noise.pii_noise.entity_id)} · ${esc(noise.pii_noise.type)}</span>
+                </div>
+                <div>${highlightSpans(noise.background_noise, noiseEntity)}</div>
+              </div>
+            ` : ''}
+            ${diffs.length ? `
+              <table>
+                <thead><tr><th>ID / Canonical</th><th>유형</th><th>구분</th><th>Step 2 원본 → Step 3 가상값</th><th>오프셋</th></tr></thead>
+                <tbody>${diffRows}</tbody>
+              </table>
+            ` : ''}
+            ${renderJsonToggle('json-s3', s.step3)}
+          </div>
+        `;
+      } else {
+        html += `<div class="card muted">Step 3: 이 문서는 Step 2에서 탐지된 PII가 없어 Step 3 대상에서 제외되었습니다.</div>`;
+      }
+
+      // Future Steps 4, 5, 6
+      html += renderFutureStages(s);
+      pane.innerHTML = html;
+    }
+
+    function scoreBadgeClass(score) {
+      if (score >= 4) return 'b-ok';
+      if (score === 3) return 'b-warn';
+      return 'b-danger';
+    }
+
+    function renderStep5aBlock(r, idx) {
+      const sims = Array.isArray(r.simulations) ? r.simulations : [];
+      const rows = sims.map(sim => `
+        <tr>
+          <td><strong>${esc(sim.canonical_id)}</strong><div class="muted">${esc((sim.entity_ids || []).join(', '))}</div></td>
+          <td><span class="badge ${piiClass(sim.pii_type)}">${esc(sim.pii_type)}</span><div class="muted">${esc(sim.placeholder_token)}</div></td>
+          <td><div style="max-height:110px;overflow:auto;white-space:pre-wrap;">${esc(sim.y_redact)}</div></td>
+          <td><div style="max-height:110px;overflow:auto;white-space:pre-wrap;">${esc(sim.y_abstract_reversed)}</div>
+            <div class="muted" style="margin-top:3px;">역치환: ${sim.reverse_sub_hit ? '<span class="badge b-ok">HIT</span>' : '<span class="badge b-wait">NONE</span>'}</div>
+          </td>
+        </tr>
+      `).join('');
+      return `
+        <div style="border-top:1px solid var(--border); padding-top:10px; margin-top:8px;">
+          <div class="pill-row">
+            <span class="badge b-info">${esc(r.sample_id)}</span>
+            <span class="badge b-warn">${esc(r.task_type)}</span>
+            <span class="badge b-wait">${esc(r.oracle_backend)} · ${esc(r.oracle_model)}</span>
+          </div>
+          <div style="margin:6px 0;"><strong>기준 응답 Y_orig:</strong></div>
+          <div class="text-box" style="margin-bottom:8px;">${esc(r.y_orig)}</div>
+          ${sims.length ? `
+            <table>
+              <thead><tr><th>Canonical / ID</th><th>유형 / 토큰</th><th>제거 응답 (Y_redact)</th><th>역치환 응답 (Ŷ_abstract)</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          ` : ''}
+          ${renderJsonToggle(`json-step5a-${idx}`, r)}
+        </div>
+      `;
+    }
+
+    function renderStep5bBlock(r, idx) {
+      const ents = Array.isArray(r.entities) ? r.entities : [];
+      const rows = ents.map(e => {
+        const sc = e.oracle_score;
+        const scoreCell = sc
+          ? `U_redact=<strong>${sc.u_redact.toFixed(3)}</strong> (B:${sc.s_bert_redact.toFixed(2)} / R:${sc.s_rouge_redact.toFixed(2)})<br/>` +
+            `U_abstract=<strong>${sc.u_abstract.toFixed(3)}</strong> (B:${sc.s_bert_abstract.toFixed(2)} / R:${sc.s_rouge_abstract.toFixed(2)})` +
+            (sc.t3_value_extraction_override ? ' <span class="badge b-info">T3-RETAIN</span>' : '') +
+            (sc.t4_exact_override ? ' <span class="badge b-purple">T4-EM</span>' : '') +
+            (sc.unused_semantic_redact_override ? ' <span class="badge b-wait">SEM-REDACT</span>' : '') +
+            (sc.dilution_abstract_override ? ' <span class="badge b-warn">DIL-ABS</span>' : '')
+          : '<span class="muted">SECURITY_RULE 즉시 REDACT</span>';
+        return `
+          <tr>
+            <td><strong>${esc(e.entity_id)}</strong> / ${esc(e.canonical_id)}</td>
+            <td><span class="badge ${piiClass(e.type)}">${esc(e.type)}</span></td>
+            <td><span class="badge ${e.origin === 'NOISE' ? 'b-warn' : 'b-wait'}">${esc(e.origin)}</span></td>
+            <td>${actionBadge(e.action)} <span class="muted">${esc(e.decision_source)}</span></td>
+            <td style="font-size:11.5px;">${scoreCell}</td>
+          </tr>
+        `;
+      }).join('');
+      return `
+        <div style="border-top:1px solid var(--border); padding-top:10px; margin-top:8px;">
+          <div class="pill-row">
+            <span class="badge b-info">${esc(r.sample_id)}</span>
+            <span class="badge b-warn">${esc(r.task_type)}</span>
+          </div>
+          <div style="margin:6px 0;"><strong>Task:</strong> ${esc(r.task_text)}</div>
+          <div class="text-box">${highlightSpans(r.text, ents)}</div>
+          ${ents.length ? `
+            <table>
+              <thead><tr><th>ID / Canon</th><th>유형</th><th>출처</th><th>판정 정책</th><th>오라클 유사도 점수</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          ` : ''}
+          ${renderJsonToggle(`json-step5b-${idx}`, r)}
+        </div>
+      `;
+    }
+
+    function renderStep6JudgeBlock(r, idx, keyPrefix) {
+      const v = r.validation || {};
+      const sc = v.scores || {};
+      const isPass = v.status === 'PASS';
+      const reasons = Array.isArray(v.edge_case_reasons) ? v.edge_case_reasons : [];
+      return `
+        <div style="border-top:1px solid var(--border); padding-top:10px; margin-top:8px;">
+          <div class="pill-row">
+            <span class="badge b-info">${esc(r.sample_id)}</span>
+            <span class="badge b-warn">${esc(r.task_type)}</span>
+            <span class="badge ${isPass ? 'b-ok' : 'b-danger'}" style="font-size:12px;">
+              ${isPass ? '✅ PASS' : '⚠️ EDGE_CASE (검수 필요)'} · 총점 ${sc.total ?? '-'}/15
+            </span>
+            ${v.all_retain_sufficiency_override ? '<span class="badge b-purple">전원 RETAIN → 충분성 5점 보정</span>' : ''}
+          </div>
+          <div class="pill-row" style="margin-top:8px;">
+            <span class="badge ${scoreBadgeClass(sc.labeling || 0)}">1. 라벨링 적합성: ${sc.labeling ?? '-'}/5</span>
+            <span class="badge ${scoreBadgeClass(sc.sufficiency || 0)}">2. 작업 충분성: ${sc.sufficiency ?? '-'}/5</span>
+            <span class="badge ${scoreBadgeClass(sc.consistency || 0)}">3. 문맥 일관성: ${sc.consistency ?? '-'}/5</span>
+          </div>
+          ${reasons.length ? `
+            <div class="pill-row" style="margin-top:6px;">
+              <strong style="font-size:12px;color:var(--danger);">격리 사유:</strong>
+              ${reasons.map(rs => `<span class="badge b-danger">${esc(rs)}</span>`).join('')}
+            </div>
+          ` : ''}
+          ${v.reasoning ? `
+            <div class="noise-box" style="border-color:${isPass ? 'rgba(52,211,153,0.45)' : 'rgba(248,113,113,0.55)'}; background:${isPass ? 'rgba(52,211,153,0.07)' : 'rgba(248,113,113,0.08)'};">
+              <div style="font-weight:700;margin-bottom:4px;">Judge CoT 평가 근거</div>
+              <div style="white-space:pre-wrap;">${esc(v.reasoning)}</div>
+            </div>
+          ` : ''}
+          ${renderJsonToggle(`json-${keyPrefix}-${idx}`, r)}
+        </div>
+      `;
+    }
+
+    function renderFutureStages(s) {
+      const specs = [
+        { key: 'step4', label: 'Step 4 · 암묵적 질의 합성 (T1~T5)', file: 'step4_synthesized.jsonl' },
+        { key: 'step5a', label: 'Step 5A · 오라클 3종 시뮬레이션 원시 응답', file: 'step5a_oracle_raw.jsonl' },
+        { key: 'step5b', label: 'Step 5B · 유사도 채점 및 1차 정책 라벨링', file: 'step5b_labeled.jsonl' },
+        { key: 'step6_judged', label: 'Step 6 · LLM-as-a-Judge 3대 루브릭 평가 결과', file: 'step6_judged.jsonl' },
+        { key: 'step6_review', label: 'Step 6 · Edge Case 격리 큐 (검수 대기)', file: 'review_queue/edge_cases.jsonl' },
+        { key: 'step6_final', label: 'Step 6 · 최종 PASS 데이터셋', file: 'final/train.jsonl' },
+        { key: 'step6_flattened', label: 'Step 6 · klue/roberta-base 학습용 전개', file: 'final/flattened_entities.jsonl' },
+      ];
+      return specs.map(sp => {
+        const recs = s[sp.key];
+        if (!recs || recs.length === 0) {
+          return `
+            <div class="card" style="opacity:0.58;">
+              <h3>
+                <span>${esc(sp.label)}</span>
+                <span class="badge b-wait">미생성 / 해당 없음 (${esc(sp.file)})</span>
+              </h3>
+              <div class="muted">해당 문서의 단계 산출물이 생성되면 상단 '인덱스 새로고침' 클릭 시 자동 표시됩니다.</div>
+            </div>
+          `;
+        }
+        const cards = recs.map((r, i) => {
+          if (sp.key === 'step5a') return renderStep5aBlock(r, i);
+          if (sp.key === 'step5b') return renderStep5bBlock(r, i);
+          if (sp.key === 'step6_judged' || sp.key === 'step6_review' || sp.key === 'step6_final') {
+            return renderStep6JudgeBlock(r, i, sp.key);
+          }
+          if (sp.key === 'step6_flattened') {
+            const winEnt = [{
+              entity_id: r.entity_id,
+              type: r.entity_type,
+              action: r.action,
+              start: r.target_start_in_window,
+              end: r.target_end_in_window,
+            }];
+            return `
+              <div style="border-top:1px solid var(--border); padding-top:8px; margin-top:8px;">
+                <div class="pill-row">
+                  <span class="badge b-info">${esc(r.entity_id)}</span>
+                  <span class="badge ${piiClass(r.entity_type)}">${esc(r.entity_type)}</span>
+                  ${actionBadge(r.action)}
+                  ${r.was_window_sliced ? '<span class="badge b-purple">512-Window Sliced</span>' : ''}
+                </div>
+                <div class="text-box" style="font-size:12.5px;">${highlightSpans(r.context_window, winEnt)}</div>
+              </div>
+            `;
+          }
+          return `
+            <div style="border-top:1px solid var(--border); padding-top:10px; margin-top:8px;">
+              <div class="pill-row">
+                ${r.sample_id ? `<span class="badge b-info">${esc(r.sample_id)}</span>` : ''}
+                ${r.task_type ? `<span class="badge b-warn">${esc(r.task_type)}</span>` : ''}
+              </div>
+              ${r.task_text ? `<div style="margin:6px 0;"><strong>Task:</strong> ${esc(r.task_text)}</div>` : ''}
+              ${r.text ? `<div class="text-box">${highlightSpans(r.text, r.entities)}</div>` : ''}
+              ${renderJsonToggle(`json-${sp.key}-${i}`, r)}
+            </div>
+          `;
+        }).join('');
+        return `
+          <div class="card">
+            <h3><span>${esc(sp.label)}</span><span class="badge b-ok">${recs.length}건 연결됨</span></h3>
+            ${cards}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderOverviewTab(steps) {
+      const chartsEl = document.getElementById('overviewCharts');
+      const reportsEl = document.getElementById('overviewReports');
+      const s2 = steps.find(x => x.step_key === 'step2')?.report;
+      const s3 = steps.find(x => x.step_key === 'step3')?.report;
+      const s5 = steps.find(x => x.step_key === 'step5b')?.report;
+      const s6 = steps.find(x => x.step_key === 'step6_final')?.report;
+
+      const taTypes = ['PERSON', 'AFFILIATION', 'PHONE', 'EMAIL', 'ADDRESS', 'DATE_OF_BIRTH', 'BANK_ACCOUNT'];
+      let chartHtml = '';
+      if (s2 && s3) {
+        const maxVal = Math.max(...taTypes.map(t => Math.max(s2.counts_by_pii_type?.[t] || 0, s3.core_counts_by_pii_type?.[t] || 0)), 1);
+        chartHtml += `
+          <div class="card">
+            <h3>Task-Aware 7종 엔티티 변화 (Step 2 탐지 → Step 3 보강 후)</h3>
+            ${taTypes.map(t => {
+              const v2 = s2.counts_by_pii_type?.[t] || 0;
+              const v3 = s3.core_counts_by_pii_type?.[t] || 0;
+              const w2 = Math.round((v2 / maxVal) * 100);
+              const w3 = Math.round((v3 / maxVal) * 100);
+              return `
+                <div class="bar-row">
+                  <span class="badge ${piiClass(t)}">${t}</span>
+                  <div>
+                    <div class="bar-track" style="margin-bottom:3px;"><div class="bar-fill" style="width:${w2}%;background:#64748b;"></div></div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${w3}%;background:#38bdf8;"></div></div>
+                  </div>
+                  <span class="muted">${v2.toLocaleString()} → <strong style="color:var(--text);">${v3.toLocaleString()}</strong></span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (s3) {
+        const maxN = Math.max(...taTypes.map(t => s3.noise_counts_by_pii_type?.[t] || 0), 1);
+        chartHtml += `
+          <div class="card">
+            <h3>Step 3 오프라인 노이즈 주입 분포 (총 ${s3.total_noise_entities.toLocaleString()}건)</h3>
+            ${taTypes.map(t => {
+              const vn = s3.noise_counts_by_pii_type?.[t] || 0;
+              const wn = Math.round((vn / maxN) * 100);
+              return `
+                <div class="bar-row">
+                  <span class="badge ${piiClass(t)}">${t}</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:${wn}%;background:#fbbf24;"></div></div>
+                  <span class="muted">${vn.toLocaleString()}건</span>
+                </div>
+              `;
+            }).join('')}
+            <div class="pill-row" style="margin-top:12px;">
+              <span class="badge b-ok">오프셋 오류: ${s3.offset_integrity_failures}</span>
+              <span class="badge b-ok">동일 개체 불일치: ${s3.canonical_consistency_failures}</span>
+              <span class="badge b-ok">노이즈 충돌: ${s3.noise_collision_count}</span>
+              <span class="badge b-ok">분할 누수: ${s3.group_overlap_across_splits}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      if (s5) {
+        const actions = ['REDACT', 'ABSTRACT', 'RETAIN'];
+        const colors = { REDACT: '#f87171', ABSTRACT: '#fbbf24', RETAIN: '#34d399' };
+        const maxA = Math.max(...actions.map(a => s5.counts_by_action?.[a] || 0), 1);
+        chartHtml += `
+          <div class="card">
+            <h3>Step 5B · 3-Class 정책 라벨 분포 (총 ${s5.total_entities} 엔티티)</h3>
+            ${actions.map(a => {
+              const cnt = s5.counts_by_action?.[a] || 0;
+              const pct = ((cnt / Math.max(1, s5.total_entities)) * 100).toFixed(1);
+              const w = Math.round((cnt / maxA) * 100);
+              return `
+                <div class="bar-row">
+                  <span>${actionBadge(a)}</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${colors[a]};"></div></div>
+                  <span class="muted">${cnt}개 (${pct}%)</span>
+                </div>
+              `;
+            }).join('')}
+            <div class="pill-row" style="margin-top:10px;">
+              <span class="badge b-info">평균 U_redact: ${s5.mean_u_redact}</span>
+              <span class="badge b-info">평균 U_abstract: ${s5.mean_u_abstract}</span>
+              <span class="badge b-purple">T4 Exact Override: ${s5.t4_exact_override_count}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      if (s6) {
+        const ms = s6.mean_scores || {};
+        chartHtml += `
+          <div class="card">
+            <h3>Step 6 · Gemini Judge 3대 루브릭 평가 요약</h3>
+            <div class="pill-row" style="margin-bottom:10px;">
+              <span class="badge b-ok">PASS: ${s6.pass_count}건 (${(s6.pass_rate * 100).toFixed(1)}%)</span>
+              <span class="badge b-danger">EDGE_CASE: ${s6.edge_case_count}건</span>
+              <span class="badge b-info">학습용 전개 엔티티: ${s6.flattened_entity_samples}개</span>
+            </div>
+            <div class="bar-row"><span>라벨링 적합성</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((ms.labeling || 0) * 20)}%;background:#38bdf8;"></div></div><span class="muted">${ms.labeling ?? '-'} / 5.0</span></div>
+            <div class="bar-row"><span>작업 충분성</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((ms.sufficiency || 0) * 20)}%;background:#34d399;"></div></div><span class="muted">${ms.sufficiency ?? '-'} / 5.0</span></div>
+            <div class="bar-row"><span>문맥 일관성</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((ms.consistency || 0) * 20)}%;background:#c084fc;"></div></div><span class="muted">${ms.consistency ?? '-'} / 5.0</span></div>
+            <div class="pill-row" style="margin-top:8px;">
+              <span class="badge b-ok">평균 총점: ${ms.total ?? '-'} / 15.0</span>
+              <span class="badge b-ok">분할 누수: ${s6.group_overlap_across_splits}</span>
+            </div>
+          </div>
+        `;
+      }
+      chartsEl.innerHTML = chartHtml;
+
+      reportsEl.innerHTML = steps.filter(st => st.report).map(st => `
+        <div class="card">
+          <h3><span>${esc(st.title)} 리포트</span><span class="badge b-info">${st.record_count.toLocaleString()}건</span></h3>
+          <pre class="json-pre" style="max-height:300px;">${esc(JSON.stringify(st.report, null, 2))}</pre>
+        </div>
+      `).join('');
+    }
+
+    async function loadFieldExplorer(page = 1) {
+      state.fieldPage = page;
+      const stepKey = document.getElementById('fieldStepSelect').value || 'step3';
+      const data = await fetchJson(`/api/fields/${encodeURIComponent(stepKey)}?page=${page}&page_size=10`);
+      state.fieldTotal = data.total || 0;
+      const totalPages = Math.max(1, Math.ceil(state.fieldTotal / 10));
+      document.getElementById('fPageInfo').textContent = `${state.fieldPage} / ${totalPages} (총 ${state.fieldTotal.toLocaleString()}건)`;
+
+      const filterText = (document.getElementById('fieldFilterInput').value || '').trim().toLowerCase();
+      const fields = (data.fields || []).filter(f => !filterText || f.path.toLowerCase().includes(filterText));
+
+      document.getElementById('fieldSchemaTable').innerHTML = `
+        <table>
+          <thead><tr><th>JSON 필드 경로</th><th>타입</th><th>출현율 (상위 200건 기준)</th></tr></thead>
+          <tbody>
+            ${fields.map(f => `
+              <tr>
+                <td><code>${esc(f.path)}</code></td>
+                <td>${f.types.map(t => `<span class="badge b-info">${esc(t)}</span>`).join(' ')}</td>
+                <td>${f.presence_pct}%</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+
+      document.getElementById('fieldRecordsContainer').innerHTML = (data.records || []).map((rec, i) => `
+        <pre class="json-pre" style="margin-bottom:10px;">${esc(JSON.stringify(rec, null, 2))}</pre>
+      `).join('');
+    }
+
+    async function init(isReload = false) {
+      if (STATIC_DATA) {
+        const banner = document.getElementById('staticBanner');
+        const meta = STATIC_DATA.meta || {};
+        banner.classList.remove('hidden');
+        banner.innerHTML = `
+          <div>
+            <strong>🌐 ${esc(meta.title || 'GitHub Pages 정적 열람 스냅샷')}</strong>
+            <span class="muted" style="margin-left:8px;">
+              총 ${esc(meta.sample_count || 0)}건 · ${meta.public_safe_mode ? 'Step 3→6 가상 치환 안전 공개 모드 (Step 1~2 원천 본문 비공개, 전체 통계 리포트 포함)' : 'Step 1→6 전체 스냅샷'}
+            </span>
+          </div>
+          <span class="badge b-info">생성: ${esc(meta.generated_at || '')}</span>
+        `;
+        const reloadBtn = document.getElementById('reloadBtn');
+        if (reloadBtn) reloadBtn.textContent = '🔄 필터 초기화';
+      }
+      const overview = isReload
+        ? await fetchJson('/api/reload', { method: 'POST' })
+        : await fetchJson('/api/overview');
+      state.overview = overview;
+      renderStepStrip(overview.steps);
+      populateStepSelectors(overview.steps);
+      renderOverviewTab(overview.steps);
+      await loadDocList(1);
+      await loadFieldExplorer(1);
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        ['evolution', 'overview', 'fields'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
+        });
+      });
+    });
+
+    // Filters & actions
+    ['fStep', 'fDomain', 'fSplit', 'fPiiType', 'fTaskType', 'fAction', 'fOnlyAug', 'fOnlyPii'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        state.selectedDocId = null;
+        loadDocList(1);
+      });
+    });
+    let qTimer = null;
+    document.getElementById('fQuery').addEventListener('input', () => {
+      clearTimeout(qTimer);
+      qTimer = setTimeout(() => { state.selectedDocId = null; loadDocList(1); }, 220);
+    });
+    document.getElementById('prevPage').addEventListener('click', () => { if (state.page > 1) loadDocList(state.page - 1); });
+    document.getElementById('nextPage').addEventListener('click', () => {
+      const maxP = Math.max(1, Math.ceil(state.total / 25));
+      if (state.page < maxP) loadDocList(state.page + 1);
+    });
+    document.getElementById('randomBtn').addEventListener('click', async () => {
+      const maxP = Math.max(1, Math.ceil(state.total / 25));
+      const randPage = Math.floor(Math.random() * maxP) + 1;
+      state.selectedDocId = null;
+      await loadDocList(randPage);
+    });
+    document.getElementById('fieldStepSelect').addEventListener('change', () => loadFieldExplorer(1));
+    document.getElementById('fieldFilterInput').addEventListener('input', () => loadFieldExplorer(state.fieldPage));
+    document.getElementById('fPrevBtn').addEventListener('click', () => { if (state.fieldPage > 1) loadFieldExplorer(state.fieldPage - 1); });
+    document.getElementById('fNextBtn').addEventListener('click', () => {
+      const maxP = Math.max(1, Math.ceil(state.fieldTotal / 10));
+      if (state.fieldPage < maxP) loadFieldExplorer(state.fieldPage + 1);
+    });
+    document.getElementById('reloadBtn').addEventListener('click', () => {
+      if (STATIC_DATA) {
+        ['fQuery', 'fDomain', 'fSplit', 'fPiiType', 'fTaskType', 'fAction'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+        document.getElementById('fOnlyAug').checked = false;
+        document.getElementById('fOnlyPii').checked = false;
+        state.selectedDocId = null;
+      }
+      init(true);
+    });
+
+    init(false);
+  </script>
+</body>
+</html>
