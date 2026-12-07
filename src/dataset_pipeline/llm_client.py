@@ -1,6 +1,7 @@
 """Gemini API wrapper with real-time token tracking, hard budget guard, and retries."""
 
 import os
+import random
 import threading
 import time
 from typing import TypeVar
@@ -160,7 +161,7 @@ class GeminiClient:
                 retryable = status in (429, 500, 502, 503, 504, None)
                 if not retryable or attempt == self._max_retries:
                     break
-                sleep_sec = min(16.0, 1.5 * (2 ** (attempt - 1)))
+                sleep_sec = min(24.0, 1.5 * (2 ** (attempt - 1))) + random.uniform(0.1, 0.8)
                 LOGGER.warning(
                     "Gemini transient error | model=%s | code=%s | attempt=%d/%d | retry=%.1fs",
                     model,

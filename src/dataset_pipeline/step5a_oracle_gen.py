@@ -2,8 +2,9 @@
 
 import json
 import re
+import threading
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -16,6 +17,8 @@ from dataset_pipeline.config import (
     ORACLE_BACKEND,
     ORACLE_MLX_MODEL,
     RANDOM_SEED,
+    STEP5A_CANONICAL_CONCURRENCY,
+    STEP5A_SAMPLE_CONCURRENCY,
 )
 from dataset_pipeline.exceptions import CheckpointError, DataIngestionError, LLMAPIError
 from dataset_pipeline.llm_client import GeminiClient
@@ -291,7 +294,8 @@ def simulate_sample_oracle(
         )
 
     if runner.backend_name == "gemini" and len(sim_jobs) > 1:
-        with ThreadPoolExecutor(max_workers=min(4, len(sim_jobs))) as pool:
+        canon_workers = min(STEP5A_CANONICAL_CONCURRENCY, len(sim_jobs))
+        with ThreadPoolExecutor(max_workers=canon_workers) as pool:
             simulations = list(pool.map(_run_job, sim_jobs))
     else:
         simulations = [_run_job(job) for job in sim_jobs]
@@ -377,14 +381,69 @@ def _write_step5a_report(report: Step5AGenerationReport, report_path: Path) -> N
     )
 
 
+def _rewrite_step5a_sorted(records: Sequence[Step5ARawRecord], out_jsonl: Path) -> None:
+    """Atomically rewrite Step 5A raw checkpoint sorted by sample_id."""
+    tmp_path = out_jsonl.with_suffix(".jsonl.tmp")
+    with tmp_path.open("w", encoding="utf-8") as handle:
+        for rec in records:
+            handle.write(rec.model_dump_json() + "\n")
+    tmp_path.replace(out_jsonl)
+
+
+def _execute_step5a_samples(
+    pending: Sequence[Step4SynthesizedRecord],
+    out_jsonl: Path,
+    mode: str,
+    runner: OracleRunner,
+    sample_workers: int,
+) -> int:
+    """Run pending Step 5A samples with thread-safe incremental checkpoint writes."""
+    if not pending:
+        return 0
+    write_lock = threading.Lock()
+    done_cnt = 0
+    failed = 0
+    workers = 1 if runner.backend_name != "gemini" else max(1, min(sample_workers, len(pending)))
+
+    def _run_sample(rec: Step4SynthesizedRecord) -> tuple[str, Step5ARawRecord | None, str]:
+        try:
+            return rec.sample_id, simulate_sample_oracle(rec, runner), ""
+        except LLMAPIError as exc:
+            return rec.sample_id, None, type(exc).__name__
+
+    with (
+        out_jsonl.open(mode, encoding="utf-8") as handle,
+        ThreadPoolExecutor(max_workers=workers) as pool,
+    ):
+        futures = [pool.submit(_run_sample, rec) for rec in pending]
+        for fut in as_completed(futures):
+            sid, raw_rec, err_name = fut.result()
+            with write_lock:
+                done_cnt += 1
+                if raw_rec is not None:
+                    handle.write(raw_rec.model_dump_json() + "\n")
+                    handle.flush()
+                else:
+                    failed += 1
+                    LOGGER.warning("Step 5A failed | sample=%s | err=%s", sid, err_name)
+                if done_cnt % 10 == 0 or done_cnt == len(pending):
+                    usage = runner.usage_summary()
+                    LOGGER.info(
+                        "Step 5A progress | %d/%d | failed=%d | calls=%d | cost=$%.4f",
+                        done_cnt, len(pending), failed, usage.calls, usage.estimated_cost_usd,
+                    )
+    return failed
+
+
 def run_step5a_generation(
     input_path: Path = INTERMEDIATE_DATA_DIR / "step4_synthesized.jsonl",
     output_dir: Path = INTERMEDIATE_DATA_DIR,
     backend: str = ORACLE_BACKEND,
     resume: bool = True,
     runner: OracleRunner | None = None,
+    sample_workers: int = STEP5A_SAMPLE_CONCURRENCY,
 ) -> Step5AGenerationReport:
-    """Execute Step 5A Oracle simulation with resumable JSONL checkpointing."""
+    """Execute Step 5A Oracle simulation with concurrent resumable JSONL checkpointing."""
     if not input_path.exists():
         raise DataIngestionError(f"Step 4 input file not found: '{input_path}'.")
     step4_recs = [
@@ -403,25 +462,21 @@ def run_step5a_generation(
     else:
         active_runner = GeminiOracleRunner()
 
+    pending = [rec for rec in step4_recs if rec.sample_id not in existing]
     LOGGER.info(
-        "Starting Step 5A | samples=%d | resumed=%d | backend=%s | model=%s",
-        len(step4_recs), len(existing), active_runner.backend_name, active_runner.model_name,
+        "Starting Step 5A | total=%d | resumed=%d | pending=%d | workers=%d | %s:%s",
+        len(step4_recs),
+        len(existing),
+        len(pending),
+        sample_workers,
+        active_runner.backend_name,
+        active_runner.model_name,
     )
     mode = "a" if resume and out_jsonl.exists() else "w"
-    with out_jsonl.open(mode, encoding="utf-8") as handle:
-        for idx, rec in enumerate(step4_recs, start=1):
-            if rec.sample_id in existing:
-                continue
-            handle.write(simulate_sample_oracle(rec, active_runner).model_dump_json() + "\n")
-            handle.flush()
-            if idx % 5 == 0 or idx == len(step4_recs):
-                usage = active_runner.usage_summary()
-                LOGGER.info(
-                    "Step 5A progress | %d/%d | calls=%d | cost=$%.4f",
-                    idx, len(step4_recs), usage.calls, usage.estimated_cost_usd,
-                )
+    _execute_step5a_samples(pending, out_jsonl, mode, active_runner, sample_workers)
 
     all_recs = sorted(_load_existing_step5a(out_jsonl).values(), key=lambda r: r.sample_id)
+    _rewrite_step5a_sorted(all_recs, out_jsonl)
     report = build_step5a_report(all_recs, active_runner)
     _write_step5a_report(report, output_dir / "step5a_report.json")
     return report

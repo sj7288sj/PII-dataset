@@ -99,6 +99,15 @@ _TRADE_BANK_TEMPLATES: tuple[str, ...] = (
     "선적 서류 확인 후 결제 금액을 {bank} 계좌({val})로 입금 처리해 주십시오.",
 )
 
+_RESUME_BANK_TEMPLATES: tuple[str, ...] = (
+    "최종 합격 및 입사 확정 시 급여 수령 계좌는 {bank}({val})로 등록 예정입니다.",
+    "면접비 및 채용 전형 교통비 정산 계좌는 {bank} {val} 번호로 신청했습니다.",
+    "인턴십 활동비 및 연구 장려금 수령 계좌로 {bank} 계좌({val})를 사용하고 있습니다.",
+    "입사 후 급여 이체 및 복리후생비 지급 계좌는 {bank} {val}로 기재합니다.",
+    "채용 전형 면접비 지급 요청 계좌는 {bank}({val})이며 본인 명의입니다.",
+    "프리랜서 프로젝트 정산 및 급여 수령 계좌는 {bank} {val} 계좌를 이용 중입니다.",
+)
+
 _RESUME_DOB_TEMPLATES: tuple[str, ...] = (
     "지원자 기본 인적사항은 생년월일 {val}이며, 채용 공고의 필수 자격 요건을 충족합니다.",
     "저는 {val} 출생으로, 대학 전공 과정과 실무 프로젝트를 통해 직무 역량을 쌓아 왔습니다.",
@@ -271,7 +280,8 @@ def generate_core_augmentation_clause(
         Validated CoreAugmentClause with exact offsets inside clause_text.
     """
     if pii_type == "BANK_ACCOUNT":
-        template = rng.choice(_TRADE_BANK_TEMPLATES)
+        bank_templates = _RESUME_BANK_TEMPLATES if domain == "RESUME" else _TRADE_BANK_TEMPLATES
+        template = rng.choice(bank_templates)
         val = generator.generate("BANK_ACCOUNT", forbidden_values=forbidden_values)
         clause, s, e = _render_single_slot(template, val, bank=generator.pick_virtual_bank_name())
     elif pii_type == "DATE_OF_BIRTH":

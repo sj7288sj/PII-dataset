@@ -48,6 +48,8 @@ CLASSIFIER_BASE_MODEL: str = "klue/roberta-base"
 MAX_API_BUDGET_USD: float = float(os.getenv("MAX_API_BUDGET_USD", "4.50"))
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "gemini-3.8-flash": (0.75, 3.75),
+    "gemini-3.6-flash": (0.75, 3.75),
+    "gemini-3.5-flash": (1.50, 9.00),
     "gemini-3.5-flash-lite": (0.30, 2.50),
     "gemini-2.5-flash-lite": (0.10, 0.40),
 }
@@ -136,7 +138,11 @@ STEP3_RARE_AUGMENT_TARGETS: dict[str, int] = {
 # Step 4, 5, 6 parameters
 PILOT_SAMPLE_COUNT: int = 25
 STEP4_MAX_RETRIES: int = 2
-LLM_API_MAX_RETRIES: int = 3
+LLM_API_MAX_RETRIES: int = 5
+STEP4_CONCURRENCY: int = 8
+STEP5A_SAMPLE_CONCURRENCY: int = 3
+STEP5A_CANONICAL_CONCURRENCY: int = 5
+STEP6_CONCURRENCY: int = 8
 HIGH_RISK_PREMASK_TOKEN: str = "[MASKED_HIGH_RISK]"
 INSUFFICIENT_INFO_TOKEN: str = "[INSUFFICIENT_INFO]"
 T3_VALUE_EXTRACTION_RETAIN_OVERRIDE: bool = True
@@ -175,23 +181,15 @@ class SourceDatasetSpec:
     reconstruct_double_space_lines: bool = False
 
 
+# Resume-only source datasets for December demo focus (trade contract dataset excluded).
 STEP1_DATASET_SPECS: tuple[SourceDatasetSpec, ...] = (
-    SourceDatasetSpec(
-        dataset_id="lablup/tariff_trade_domain.synthetic_trade_email_kie_kr",
-        split="train",
-        domain="TRADE_CONTRACT",
-        text_columns=("input",),
-        chunk_quota=4500,
-        max_source_rows=2000,
-        reconstruct_double_space_lines=False,
-    ),
     SourceDatasetSpec(
         dataset_id="lumo-947/resume-matching-dataset-v2",
         split="train",
         domain="RESUME",
         text_columns=("resume", "selfintro"),
-        chunk_quota=3000,
-        max_source_rows=4000,
+        chunk_quota=6000,
+        max_source_rows=8000,
         reconstruct_double_space_lines=False,
     ),
     SourceDatasetSpec(
@@ -199,8 +197,8 @@ STEP1_DATASET_SPECS: tuple[SourceDatasetSpec, ...] = (
         split="train",
         domain="RESUME",
         text_columns=("resume",),
-        chunk_quota=1500,
-        max_source_rows=4000,
+        chunk_quota=3000,
+        max_source_rows=8000,
         reconstruct_double_space_lines=True,
     ),
 )

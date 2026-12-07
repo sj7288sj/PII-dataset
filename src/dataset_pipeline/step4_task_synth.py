@@ -2,8 +2,10 @@
 
 import json
 import random
+import threading
 from collections import Counter
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Literal
 
@@ -14,6 +16,7 @@ from dataset_pipeline.config import (
     INTERMEDIATE_DATA_DIR,
     PILOT_SAMPLE_COUNT,
     RANDOM_SEED,
+    STEP4_CONCURRENCY,
     STEP4_MAX_RETRIES,
     TASK_AWARE_PII_TYPES,
     TASK_TYPES,
@@ -40,8 +43,9 @@ LOGGER = get_pipeline_logger(__name__)
 
 _TASK_GUIDANCE: dict[str, str] = {
     "T1": (
-        "요약(T1): 본문의 핵심 경력·학력 또는 거래 핵심 조건과 당사자 맥락을 "
-        "1~2문장으로 압축 요약하도록 요청하라. 배경 잡담/노이즈 내용은 절대 요청하지 마라."
+        "요약(T1): 본문에 실제로 기재된 지원자의 핵심 학력·경력·기술 역량 또는 거래 핵심 조건을 "
+        "1~2문장으로 압축 요약하도록 요청하라. 단순 연락처·인적사항 나열이나 배경 노이즈 요약은 "
+        "절대 요청하지 마라."
     ),
     "T2": (
         "교정·재작성(T2): 원문의 내용과 문장 순서를 유지하면서 어색한 한국어 표현·맞춤법·어투만 "
@@ -50,18 +54,19 @@ _TASK_GUIDANCE: dict[str, str] = {
     ),
     "T3": (
         "정보 추출(T3): 본문에 실제로 명시된 핵심 개인정보 항목 중 1~2개만 지정해(예: 소속기관, "
-        "입금 계좌번호, 생년월일, 담당자 연락처, 이메일, 주소 중 1~2개) 정확한 값을 추출해 달라고 "
+        "급여/정산 계좌번호, 생년월일, 연락처, 이메일, 주소 중 1~2개) 정확한 값을 추출해 달라고 "
         "요청하라. 한 번에 3개 이상 과다 추출하거나 배경 노이즈 항목을 요청하지 마라."
     ),
     "T4": (
         "조건 검증(T4): 본문에 명시된 정보만 보고 참/거짓을 객관적·명확하게 판정할 수 있는 "
         "단일 조건을 검증해 달라고 요청하라(예: '1995년 이후 출생인지', '서울 지역 주소인지', "
-        "'연락처와 이메일이 모두 기재되어 있는지', '정산 계좌번호가 포함되어 있는지'). "
+        "'연락처와 이메일이 모두 기재되어 있는지', '급여/정산 계좌번호가 포함되어 있는지'). "
         "기준 연도가 불명확한 상대 연령('20대 후반' 등)이나 모호한 주관적 조건은 금지한다."
     ),
     "T5": (
-        "비교·관계 분석(T5): 본문에 명확히 등장하는 2개 대상(예: 구매자와 공급자, 학력 전공과 "
-        "실무 경력, 프로젝트 A와 B 등) 간의 역할·책임 또는 핵심 차이를 비교 분석해 달라고 요청하라."
+        "비교·관계 분석(T5): 본문에 실제로 구체적 내용이 명시된 2개 대상/항목(예: 초·중·고 학력과 "
+        "대학교 전공, 대학 전공과 실무 경력, 두 프로젝트/활동 경험 등) 간의 역할·책임 또는 핵심 "
+        "차이를 비교 분석해 달라고 요청하라. 본문에 없는 프로젝트·경력을 임의로 가정하지 마라."
     ),
 }
 
@@ -134,8 +139,10 @@ def select_balanced_step3_docs(
     shuffled = [r for r in records if r.doc_id not in ex_docs and r.group_id not in ex_groups]
     rng.shuffle(shuffled)
 
-    target_resume = limit // 2
-    target_trade = limit - target_resume
+    present_domains = {r.domain for r in shuffled}
+    single_domain = len(present_domains) <= 1
+    target_resume = limit if single_domain else limit // 2
+    target_trade = limit if single_domain else (limit - target_resume)
     selected: list[Step3DocumentRecord] = []
     used_groups: set[str] = set(ex_groups)
     domain_counts: Counter[str] = Counter()
@@ -152,7 +159,7 @@ def select_balanced_step3_docs(
         return True
 
     priority_types = ("BANK_ACCOUNT", "DATE_OF_BIRTH", "ADDRESS", "EMAIL", "PHONE", "AFFILIATION")
-    min_per_type = max(2, limit // 12)
+    min_per_type = max(2, limit // 10)
     for pii_type in priority_types:
         added_for_type = 0
         for rec in shuffled:
@@ -435,6 +442,64 @@ def _write_step4_report(report: Step4SynthesisReport, report_path: Path) -> None
     )
 
 
+def _rewrite_step4_sorted(records: Sequence[Step4SynthesizedRecord], output_jsonl: Path) -> None:
+    """Atomically rewrite Step 4 JSONL in deterministic sample_id order."""
+    tmp_path = output_jsonl.with_suffix(".jsonl.tmp")
+    with tmp_path.open("w", encoding="utf-8") as handle:
+        for rec in records:
+            handle.write(rec.model_dump_json() + "\n")
+    tmp_path.replace(output_jsonl)
+
+
+def _execute_step4_jobs(
+    jobs: Sequence[tuple[str, Step3DocumentRecord, TaskType]],
+    output_jsonl: Path,
+    mode: str,
+    client: GeminiClient,
+    model_id: str,
+    max_workers: int,
+) -> int:
+    """Run Step 4 synthesis jobs concurrently with thread-safe line checkpointing."""
+    if not jobs:
+        return 0
+    write_lock = threading.Lock()
+    failed = 0
+    completed = 0
+
+    def _run_one(
+        job: tuple[str, Step3DocumentRecord, TaskType],
+    ) -> tuple[str, Step4SynthesizedRecord | None, str]:
+        sid, rec, tt = job
+        try:
+            return sid, synthesize_single_sample(rec, tt, sid, client, model_id), ""
+        except (LLMAPIError, PipelineValidationError) as exc:
+            return sid, None, type(exc).__name__
+
+    workers = max(1, min(max_workers, len(jobs)))
+    with (
+        output_jsonl.open(mode, encoding="utf-8") as handle,
+        ThreadPoolExecutor(max_workers=workers) as pool,
+    ):
+        futures = [pool.submit(_run_one, job) for job in jobs]
+        for fut in as_completed(futures):
+            sid, synth, err_name = fut.result()
+            with write_lock:
+                completed += 1
+                if synth is not None:
+                    handle.write(synth.model_dump_json() + "\n")
+                    handle.flush()
+                else:
+                    failed += 1
+                    LOGGER.warning("Step 4 skipped | sample=%s | err=%s", sid, err_name)
+                if completed % 25 == 0 or completed == len(jobs):
+                    usage = client.budget.summary()
+                    LOGGER.info(
+                        "Step 4 progress | %d/%d | failed=%d | cost=$%.4f",
+                        completed, len(jobs), failed, usage.estimated_cost_usd,
+                    )
+    return failed
+
+
 def run_step4_pipeline(
     input_path: Path = INTERMEDIATE_DATA_DIR / "step3_virtualized.jsonl",
     output_dir: Path = INTERMEDIATE_DATA_DIR,
@@ -445,8 +510,10 @@ def run_step4_pipeline(
     client: GeminiClient | None = None,
     exclude_doc_ids: set[str] | None = None,
     exclude_group_ids: set[str] | None = None,
+    start_sample_index: int = 1,
+    max_workers: int = STEP4_CONCURRENCY,
 ) -> Step4SynthesisReport:
-    """Execute Step 4 implicit query synthesis with resumable checkpointing."""
+    """Execute Step 4 implicit query synthesis with concurrent resumable checkpointing."""
     if not input_path.exists():
         raise DataIngestionError(f"Step 3 input file not found: '{input_path}'.")
     step3_docs = [
@@ -468,32 +535,21 @@ def run_step4_pipeline(
     existing = _load_existing_step4(output_jsonl) if resume else {}
     active_client = client if client is not None else GeminiClient()
     mode = "a" if resume and output_jsonl.exists() else "w"
-    failed = 0
 
+    jobs = [
+        (f"SMP_{start_sample_index + offset:04d}", rec, tt)
+        for offset, (rec, tt) in enumerate(plan)
+        if rec.doc_id not in existing
+    ]
     LOGGER.info(
-        "Starting Step 4 synthesis | target=%d | resumed=%d | model=%s",
-        len(plan), len(existing), model_id,
+        "Starting Step 4 synthesis | target=%d | resumed=%d | pending=%d | workers=%d | model=%s",
+        len(plan), len(existing), len(jobs), max_workers, model_id,
     )
-    with output_jsonl.open(mode, encoding="utf-8") as handle:
-        for idx, (rec, task_type) in enumerate(plan, start=1):
-            if rec.doc_id in existing:
-                continue
-            sample_id = f"SMP_{idx:04d}"
-            try:
-                synth = synthesize_single_sample(rec, task_type, sample_id, active_client, model_id)
-                handle.write(synth.model_dump_json() + "\n")
-                handle.flush()
-            except (LLMAPIError, PipelineValidationError) as exc:
-                failed += 1
-                LOGGER.warning("Step 4 skipped | sample=%s | err=%s", sample_id, type(exc).__name__)
-            if idx % 10 == 0 or idx == len(plan):
-                usage = active_client.budget.summary()
-                LOGGER.info(
-                    "Step 4 progress | %d/%d | cost=$%.4f", idx, len(plan), usage.estimated_cost_usd
-                )
+    failed = _execute_step4_jobs(jobs, output_jsonl, mode, active_client, model_id, max_workers)
 
     all_records = sorted(_load_existing_step4(output_jsonl).values(), key=lambda r: r.sample_id)
-    report = build_step4_report(all_records, len(plan), failed, active_client)
+    _rewrite_step4_sorted(all_records, output_jsonl)
+    report = build_step4_report(all_records, len(existing) + len(jobs), failed, active_client)
     _write_step4_report(report, output_dir / "step4_report.json")
     return report
 

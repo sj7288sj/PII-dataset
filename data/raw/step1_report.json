@@ -1,72 +1,61 @@
 {
-  "total_chunks": 8994,
-  "total_unique_groups": 1613,
+  "total_chunks": 8989,
+  "total_unique_groups": 1677,
   "max_total_cap": 9000,
   "group_overlap_across_splits": 0,
   "html_tag_residual_chunks": 0,
   "control_char_residual_chunks": 0,
   "counts_by_domain": {
-    "RESUME": 4498,
-    "TRADE_CONTRACT": 4496
+    "RESUME": 8989
   },
   "counts_by_split": {
-    "test": 904,
-    "train": 7223,
-    "val": 867
+    "test": 909,
+    "train": 7173,
+    "val": 907
   },
   "groups_by_split": {
-    "test": 162,
-    "train": 1289,
-    "val": 162
+    "test": 167,
+    "train": 1343,
+    "val": 167
   },
   "length_summary": {
     "min_chars": 120,
-    "p25_chars": 283,
-    "median_chars": 348,
+    "p25_chars": 287,
+    "median_chars": 350,
     "p75_chars": 397,
-    "p95_chars": 443,
-    "max_chars": 707
+    "p95_chars": 423,
+    "max_chars": 538
   },
   "rough_pii_pattern_doc_counts": {
-    "phone_like": 520,
-    "email_like": 822,
-    "account_or_ref_like": 589,
-    "date_or_dob_like": 4283,
-    "university_like": 1090,
-    "company_like": 431,
-    "address_like": 711,
-    "masked_marker_like": 6543
+    "phone_like": 451,
+    "email_like": 792,
+    "account_or_ref_like": 1,
+    "date_or_dob_like": 1327,
+    "university_like": 2218,
+    "company_like": 358,
+    "address_like": 808,
+    "masked_marker_like": 4240
   },
   "per_dataset": [
     {
-      "dataset_id": "lablup/tariff_trade_domain.synthetic_trade_email_kie_kr",
-      "domain": "TRADE_CONTRACT",
-      "rows_scanned": 814,
-      "unique_source_groups": 775,
-      "duplicate_source_rows_skipped": 27,
-      "chunks_emitted": 4496,
-      "duplicate_chunks_skipped": 3,
-      "short_or_invalid_chunks_dropped": 417
-    },
-    {
       "dataset_id": "lumo-947/resume-matching-dataset-v2",
       "domain": "RESUME",
-      "rows_scanned": 396,
-      "unique_source_groups": 396,
+      "rows_scanned": 793,
+      "unique_source_groups": 792,
       "duplicate_source_rows_skipped": 0,
-      "chunks_emitted": 3000,
+      "chunks_emitted": 5991,
       "duplicate_chunks_skipped": 0,
       "short_or_invalid_chunks_dropped": 0
     },
     {
       "dataset_id": "recuse/resume-jd-match-kr",
       "domain": "RESUME",
-      "rows_scanned": 548,
-      "unique_source_groups": 442,
-      "duplicate_source_rows_skipped": 102,
-      "chunks_emitted": 1498,
+      "rows_scanned": 1473,
+      "unique_source_groups": 885,
+      "duplicate_source_rows_skipped": 576,
+      "chunks_emitted": 2998,
       "duplicate_chunks_skipped": 0,
-      "short_or_invalid_chunks_dropped": 26
+      "short_or_invalid_chunks_dropped": 101
     }
   ]
 }

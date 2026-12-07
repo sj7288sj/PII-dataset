@@ -135,9 +135,10 @@ def _select_augmentation_plan(
     """
     rng = random.Random(seed + 300)
     plan: dict[str, PIIType] = {}
+    present_domains = {rec.domain for rec in records}
     domain_pref: dict[str, str | None] = {
-        "BANK_ACCOUNT": "TRADE_CONTRACT",
-        "DATE_OF_BIRTH": "RESUME",
+        "BANK_ACCOUNT": "TRADE_CONTRACT" if "TRADE_CONTRACT" in present_domains else None,
+        "DATE_OF_BIRTH": "RESUME" if "RESUME" in present_domains else None,
         "ADDRESS": None,
     }
 

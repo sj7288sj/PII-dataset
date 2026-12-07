@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from dataset_pipeline.config import ALL_ACTIVE_PII_TYPES, KOPII_LABEL_MAP, SourceDatasetSpec
+from dataset_pipeline.config import (
+    ALL_ACTIVE_PII_TYPES,
+    KOPII_LABEL_MAP,
+    MAX_TOTAL_RAW_CHUNKS,
+    STEP1_DATASET_SPECS,
+    SourceDatasetSpec,
+)
 from dataset_pipeline.step1_ingest import (
     SentenceSegmenter,
     assign_stratified_group_splits,
@@ -26,6 +32,17 @@ def test_kopii_label_map_excludes_eight_out_of_scope_labels() -> None:
     assert len(KOPII_LABEL_MAP) == 20
     assert active_targets == ALL_ACTIVE_PII_TYPES
     assert len(excluded_keys) == 8
+
+
+def test_step1_specs_are_resume_only_without_trade_contract() -> None:
+    """Step 1 source specs must target resume/selfintro datasets only and fill the 9,000 cap."""
+    ids = [spec.dataset_id for spec in STEP1_DATASET_SPECS]
+    assert ids == [
+        "lumo-947/resume-matching-dataset-v2",
+        "recuse/resume-jd-match-kr",
+    ]
+    assert all(spec.domain == "RESUME" for spec in STEP1_DATASET_SPECS)
+    assert sum(spec.chunk_quota for spec in STEP1_DATASET_SPECS) == MAX_TOTAL_RAW_CHUNKS
 
 
 def test_clean_raw_text_strips_html_and_control_chars() -> None:

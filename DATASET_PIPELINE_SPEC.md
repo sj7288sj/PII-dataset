@@ -23,10 +23,13 @@
 
 ### 1.1. 원천 데이터셋 (Hugging Face)
 
-| 대표 문서 시나리오 | Hugging Face 데이터셋 후보 | 확보 목적 |
-| :--- | :--- | :--- |
-| 이력서·자기소개서 | `recuse/resume-jd-match-kr`<br>`lumo-947/resume-matching-dataset-v2` | 개인 신상·학력·경력·소속기관(`AFFILIATION`) 문맥 확보 |
-| 계약서·거래 문서 | `lablup/tariff_trade_domain.synthetic_trade_email_kie_kr` | 복수 당사자 관계, 주소·연락처·계좌번호·거래 조건 문맥 확보 |
+> **[12월 말 시연 범위 집중 반영]** 시연 버전에서는 이력서·자기소개서 도메인 성능 검증에 집중하기 위해 계약서·무역 이메일 데이터셋(`lablup/tariff_trade_domain.synthetic_trade_email_kie_kr`)을 활성 원천 수집에서 제외하고, 기존 이력서·자기소개서 2종에서만 총 9,000청크(`6,000 + 3,000`)를 확보한다. (타 외부 데이터셋 임의 추가 없음)
+
+| 대표 문서 시나리오 | Hugging Face 데이터셋 | 수집 쿼터 (`STEP1_DATASET_SPECS`) | 확보 목적 |
+| :--- | :--- | :---: | :--- |
+| 이력서·자기소개서 (활성) | `lumo-947/resume-matching-dataset-v2` (`resume`, `selfintro`) | 6,000청크 | 개인 신상·학력·경력·소속기관(`AFFILIATION`) 및 서술형 자기소개서 문맥 확보 |
+| 이력서 (활성) | `recuse/resume-jd-match-kr` (`resume`) | 3,000청크 | 정형 이력서 항목·학력·기술스택·연락처 문맥 확보 |
+| *(제외 · 추후 확장)* 계약서·거래 문서 | ~~`lablup/tariff_trade_domain.synthetic_trade_email_kie_kr`~~ | 0 (제외) | 12월 시연 이후 도메인 확장 시 재활성화 가능 |
 
 ### 1.2. 정제, 분포 프로파일링 및 누수 방지 규칙
 

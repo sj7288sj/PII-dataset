@@ -1,8 +1,10 @@
 """Step 6: Gemini 3-rubric LLM-as-a-Judge, edge-case isolation, group split, and flattening."""
 
 import json
+import threading
 from collections import Counter
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Literal
 
@@ -18,8 +20,14 @@ from dataset_pipeline.config import (
     JUDGE_MIN_RUBRIC_PASS,
     JUDGE_MIN_TOTAL_PASS,
     REVIEW_QUEUE_DIR,
+    STEP6_CONCURRENCY,
 )
-from dataset_pipeline.exceptions import CheckpointError, DataIngestionError, OffsetIntegrityError
+from dataset_pipeline.exceptions import (
+    CheckpointError,
+    DataIngestionError,
+    LLMAPIError,
+    OffsetIntegrityError,
+)
 from dataset_pipeline.llm_client import GeminiClient
 from dataset_pipeline.logging_utils import get_pipeline_logger
 from dataset_pipeline.schemas import (
@@ -372,6 +380,52 @@ def _persist_step6_outputs(
     return report
 
 
+def _execute_step6_judge_jobs(
+    pending: Sequence[Step5LabeledRecord],
+    judged_jsonl: Path,
+    mode: str,
+    client: GeminiClient,
+    model_id: str,
+    max_workers: int,
+) -> int:
+    """Run pending Step 6 Judge evaluations concurrently with thread-safe checkpointing."""
+    if not pending:
+        return 0
+    write_lock = threading.Lock()
+    done_cnt = 0
+    failed = 0
+    workers = max(1, min(max_workers, len(pending)))
+
+    def _run_one(rec: Step5LabeledRecord) -> tuple[str, Step6JudgedRecord | None, str]:
+        try:
+            return rec.sample_id, judge_single_sample(rec, client, model_id), ""
+        except LLMAPIError as exc:
+            return rec.sample_id, None, type(exc).__name__
+
+    with (
+        judged_jsonl.open(mode, encoding="utf-8") as handle,
+        ThreadPoolExecutor(max_workers=workers) as pool,
+    ):
+        futures = [pool.submit(_run_one, rec) for rec in pending]
+        for fut in as_completed(futures):
+            sid, judged_rec, err_name = fut.result()
+            with write_lock:
+                done_cnt += 1
+                if judged_rec is not None:
+                    handle.write(judged_rec.model_dump_json() + "\n")
+                    handle.flush()
+                else:
+                    failed += 1
+                    LOGGER.warning("Step 6 failed | sample=%s | err=%s", sid, err_name)
+                if done_cnt % 25 == 0 or done_cnt == len(pending):
+                    usage = client.budget.summary()
+                    LOGGER.info(
+                        "Step 6 progress | %d/%d | failed=%d | cost=$%.4f",
+                        done_cnt, len(pending), failed, usage.estimated_cost_usd,
+                    )
+    return failed
+
+
 def run_step6_pipeline(
     input_path: Path = INTERMEDIATE_DATA_DIR / "step5b_labeled.jsonl",
     intermediate_dir: Path = INTERMEDIATE_DATA_DIR,
@@ -380,6 +434,7 @@ def run_step6_pipeline(
     model_id: str = GEMINI_JUDGE_MODEL,
     resume: bool = True,
     client: GeminiClient | None = None,
+    max_workers: int = STEP6_CONCURRENCY,
 ) -> Step6JudgeReport:
     """Execute Step 6 Judge evaluation, edge-case isolation, final split, and flattening."""
     if not input_path.exists():
@@ -394,26 +449,17 @@ def run_step6_pipeline(
     judged_jsonl = intermediate_dir / "step6_judged.jsonl"
     existing = _load_existing_step6(judged_jsonl) if resume else {}
     active_client = client if client is not None else GeminiClient()
+    pending = [rec for rec in labeled_recs if rec.sample_id not in existing]
 
     LOGGER.info(
-        "Starting Step 6 Judge | samples=%d | resumed=%d | model=%s",
-        len(labeled_recs), len(existing), model_id,
+        "Starting Step 6 Judge | total=%d | resumed=%d | pending=%d | workers=%d | model=%s",
+        len(labeled_recs), len(existing), len(pending), max_workers, model_id,
     )
     mode = "a" if resume and judged_jsonl.exists() else "w"
-    with judged_jsonl.open(mode, encoding="utf-8") as handle:
-        for idx, rec in enumerate(labeled_recs, start=1):
-            if rec.sample_id in existing:
-                continue
-            handle.write(judge_single_sample(rec, active_client, model_id).model_dump_json() + "\n")
-            handle.flush()
-            if idx % 5 == 0 or idx == len(labeled_recs):
-                usage = active_client.budget.summary()
-                LOGGER.info(
-                    "Step 6 progress | %d/%d | cost=$%.4f",
-                    idx, len(labeled_recs), usage.estimated_cost_usd,
-                )
+    _execute_step6_judge_jobs(pending, judged_jsonl, mode, active_client, model_id, max_workers)
 
     all_judged = sorted(_load_existing_step6(judged_jsonl).values(), key=lambda r: r.sample_id)
+    _write_jsonl_atomic(all_judged, judged_jsonl)
     return _persist_step6_outputs(all_judged, review_queue_dir, final_dir, active_client)
 
 
