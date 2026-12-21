@@ -799,6 +799,10 @@
             <button class="btn btn-sm" id="sRandomBtn">🎲 랜덤</button>
           </h2>
           <div class="filters" style="margin-bottom:8px;">
+            <select id="sSourceStep" class="full">
+              <option value="step6_final" selected>✅ 최종 확정본 (검수·편향 보정 반영)</option>
+              <option value="step6_judged">🗂️ Step 6 Judge 원본 (보정 전)</option>
+            </select>
             <input id="sQuery" class="full" placeholder="SMP_0001 / DOC_ID 검색" />
             <select id="sStatus">
               <option value="">전체 상태</option>
@@ -964,7 +968,7 @@
       selectedDocId: null,
       fieldPage: 1,
       fieldTotal: 0,
-      summaryStep: 'step6_judged',
+      summaryStep: 'step6_final',
       summaryPage: 1,
       summaryTotal: 0,
       summaryItems: [],
@@ -1925,9 +1929,14 @@
     async function loadSummaryList(page = 1) {
       state.summaryPage = page;
       const steps = state.overview?.steps || [];
-      const hasJudged = steps.some(s => s.step_key === 'step6_judged' && s.available);
       const hasFinal = steps.some(s => s.step_key === 'step6_final' && s.available);
-      state.summaryStep = hasJudged ? 'step6_judged' : (hasFinal ? 'step6_final' : 'step6_judged');
+      const hasJudged = steps.some(s => s.step_key === 'step6_judged' && s.available);
+      const srcSel = document.getElementById('sSourceStep');
+      const preferred = srcSel ? srcSel.value : 'step6_final';
+      if (preferred === 'step6_final' && hasFinal) state.summaryStep = 'step6_final';
+      else if (preferred === 'step6_judged' && hasJudged) state.summaryStep = 'step6_judged';
+      else state.summaryStep = hasFinal ? 'step6_final' : 'step6_judged';
+      if (srcSel && srcSel.value !== state.summaryStep) srcSel.value = state.summaryStep;
 
       const params = new URLSearchParams({
         step: state.summaryStep,
@@ -2032,7 +2041,7 @@
     });
 
     // Summary Main Tab filters & actions
-    ['sStatus', 'sTask', 'sDomain'].forEach(id => {
+    ['sSourceStep', 'sStatus', 'sTask', 'sDomain'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
         state.selectedSummaryId = null;
         loadSummaryList(1);

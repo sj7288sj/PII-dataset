@@ -30,6 +30,7 @@ class StepArtifactSpec:
     jsonl_path: Path
     report_path: Path | None = None
     id_field: str = "doc_id"
+    extra_jsonl_paths: tuple[Path, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class IndexedRowMeta:
     validation_status: str
     byte_offset: int
     byte_length: int
+    file_index: int = 0
 
 
 _STEP_DEFINITIONS: tuple[tuple[str, int, str, str, str, str, str | None, str], ...] = (
@@ -99,8 +101,8 @@ _STEP_DEFINITIONS: tuple[tuple[str, int, str, str, str, str, str | None, str], .
         "review_queue", "edge_cases.jsonl", None, "sample_id",
     ),
     (
-        "step6_final", 6, "Step 6 · 최종 데이터셋(Train)",
-        "Judge 통과 최종 학습 데이터셋 (group_id 8:1:1)",
+        "step6_final", 6, "Step 6 · 최종 확정 데이터셋",
+        "인간 검수·편향 보정 반영 최종 학습 데이터셋 (Train/Val/Test)",
         "final", "train.jsonl", "step6_report.json", "sample_id",
     ),
     (
@@ -142,6 +144,11 @@ def default_step_specs(base_data_dir: Path = DATA_DIR) -> tuple[StepArtifactSpec
             jsonl_path=dirs[folder] / jsonl_name,
             report_path=(dirs[folder] / report_name) if report_name else None,
             id_field=id_field,
+            extra_jsonl_paths=(
+                (dirs["final"] / "val.jsonl", dirs["final"] / "test.jsonl")
+                if key == "step6_final"
+                else ()
+            ),
         )
         for key, order, title, desc, folder, jsonl_name, report_name, id_field in _STEP_DEFINITIONS
     )
@@ -152,6 +159,7 @@ def _extract_row_meta(
     id_field: str,
     offset: int,
     length: int,
+    file_index: int = 0,
 ) -> IndexedRowMeta:
     """Extract compact non-text metadata from one parsed JSONL record."""
     rec_id = str(payload.get(id_field) or payload.get("doc_id") or payload.get("sample_id") or "")
@@ -193,6 +201,7 @@ def _extract_row_meta(
         validation_status=val_status,
         byte_offset=offset,
         byte_length=length,
+        file_index=file_index,
     )
 
 
@@ -216,8 +225,10 @@ class JsonlStepIndex:
 
     def __init__(self, spec: StepArtifactSpec) -> None:
         self.spec = spec
-        self.available: bool = spec.jsonl_path.exists()
-        self.file_size_bytes: int = spec.jsonl_path.stat().st_size if self.available else 0
+        all_paths = (spec.jsonl_path, *spec.extra_jsonl_paths)
+        self._paths: tuple[Path, ...] = tuple(p for p in all_paths if p.exists())
+        self.available: bool = len(self._paths) > 0
+        self.file_size_bytes: int = sum(p.stat().st_size for p in self._paths)
         self.rows: list[IndexedRowMeta] = []
         self.by_record_id: dict[str, IndexedRowMeta] = {}
         self.by_doc_id: dict[str, list[IndexedRowMeta]] = {}
@@ -238,13 +249,16 @@ class JsonlStepIndex:
             LOGGER.warning("Failed to load report JSON for step=%s", self.spec.step_key)
             return None
 
-    def _build_index(self) -> None:
-        """Scan JSONL byte offsets once and summarize JSON field structure."""
-        field_types: dict[str, set[str]] = {}
-        field_presence: Counter[str] = Counter()
-        sampled_for_schema = 0
-
-        with self.spec.jsonl_path.open("rb") as handle:
+    def _index_single_file(
+        self,
+        file_idx: int,
+        path: Path,
+        field_types: dict[str, set[str]],
+        field_presence: Counter[str],
+        sampled_count: int,
+    ) -> int:
+        """Scan one JSONL file's byte offsets and update schema coverage counters."""
+        with path.open("rb") as handle:
             while True:
                 offset = handle.tell()
                 raw_line = handle.readline()
@@ -254,22 +268,33 @@ class JsonlStepIndex:
                 if not stripped:
                     continue
                 payload = json.loads(stripped.decode("utf-8"))
-                meta = _extract_row_meta(payload, self.spec.id_field, offset, len(raw_line))
+                meta = _extract_row_meta(
+                    payload, self.spec.id_field, offset, len(raw_line), file_index=file_idx
+                )
                 self.rows.append(meta)
                 self.by_record_id[meta.record_id] = meta
                 self.by_doc_id.setdefault(meta.doc_id, []).append(meta)
                 if meta.group_id:
                     self.by_group_id.setdefault(meta.group_id, []).append(meta)
-
-                if sampled_for_schema < 200:
+                if sampled_count < 200:
                     row_paths: dict[str, set[str]] = {}
                     _collect_field_paths(payload, "", row_paths)
-                    for path, types in row_paths.items():
-                        field_types.setdefault(path, set()).update(types)
-                        field_presence[path] += 1
-                    sampled_for_schema += 1
+                    for fpath, types in row_paths.items():
+                        field_types.setdefault(fpath, set()).update(types)
+                        field_presence[fpath] += 1
+                    sampled_count += 1
+        return sampled_count
 
-        denom = max(1, sampled_for_schema)
+    def _build_index(self) -> None:
+        """Scan all step JSONL files once and summarize JSON field structure."""
+        field_types: dict[str, set[str]] = {}
+        field_presence: Counter[str] = Counter()
+        sampled = 0
+        for file_idx, path in enumerate(self._paths):
+            sampled = self._index_single_file(file_idx, path, field_types, field_presence, sampled)
+        if len(self._paths) > 1:
+            self.rows.sort(key=lambda r: r.record_id)
+        denom = max(1, sampled)
         self.field_schema = [
             {
                 "path": path,
@@ -281,7 +306,7 @@ class JsonlStepIndex:
 
     def read_record(self, meta: IndexedRowMeta) -> dict[str, Any]:
         """Read and parse a single JSONL record via byte-offset seek."""
-        with self.spec.jsonl_path.open("rb") as handle:
+        with self._paths[meta.file_index].open("rb") as handle:
             handle.seek(meta.byte_offset)
             raw_line = handle.read(meta.byte_length)
         parsed = json.loads(raw_line.decode("utf-8"))

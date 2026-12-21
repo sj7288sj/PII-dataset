@@ -157,7 +157,11 @@ def build_static_bundle(
             "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "sample_count": len(doc_ids),
             "public_safe_mode": not include_raw_steps,
-            "default_step": "step6_judged" if lists.get("step6_judged") else "step4",
+            "default_step": (
+                "step6_final"
+                if lists.get("step6_final")
+                else ("step6_judged" if lists.get("step6_judged") else "step4")
+            ),
         },
         "overview": {"steps": patched_steps},
         "lists": lists,
