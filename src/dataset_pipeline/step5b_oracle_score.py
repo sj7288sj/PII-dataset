@@ -223,7 +223,9 @@ def _is_long_text_dilution_abstract(
     if not (sim.orig_contains_value and sim.abstract_contains_placeholder):
         return False
     redact_lost_value = bool(surface_value) and (surface_value not in sim.y_redact)
-    return redact_lost_value and u_redact >= UTILITY_TAU and u_abstract >= UTILITY_TAU
+    is_t1_rev = task_type == "T1" and sim.reverse_sub_hit
+    min_abstract = (UTILITY_TAU - 0.05) if is_t1_rev else UTILITY_TAU
+    return redact_lost_value and u_redact >= UTILITY_TAU and u_abstract >= min_abstract
 
 
 def _apply_t1_person_no_retain_guard(

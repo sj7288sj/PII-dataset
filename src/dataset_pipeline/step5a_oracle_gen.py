@@ -68,8 +68,9 @@ _ORACLE_TASK_ADDONS: dict[TaskType, str] = {
         "부연 설명 없이 조건 충족 여부에 따라 TRUE, FALSE, UNKNOWN 중 단일 토큰만 출력하세요. "
         "[AFFILIATION_1:기업], [AFFILIATION_1:대학교], [ADDRESS_1:서울시 마포구], "
         "[DATE_OF_BIRTH_1:1998년생]처럼 범주·속성 힌트가 포함된 가명 토큰은 유효한 근거로 "
-        "판정에 활용하세요. 반대로 해당 정보가 문서에서 삭제되어 판정 근거가 사라졌으면 "
-        "추측하지 말고 반드시 UNKNOWN을 출력하세요."
+        "판정에 활용하세요. 반대로 '대학교 졸업 여부'나 '기업 근무 경력 여부'를 확인할 때 "
+        "해당 대학명·기업명이 문서에서 삭제되어 소속 기관 근거가 빠졌으면 문맥을 넘겨짚지 말고 "
+        "반드시 UNKNOWN을 출력하세요."
     ),
     "T5": (
         "반드시 아래 3줄 고정 형식으로만 간결하게 비교·분석하세요. "
@@ -96,7 +97,7 @@ _BANK_HINT_RE = re.compile(
     r"[가-힣]{2,4}은행"
 )
 _UNIV_ABBR_SET = frozenset(
-    {"kaist", "postech", "hanist", "gaonist", "seonist", "daontech", "nurist"}
+    {"kaist", "postech", "hanist", "gaonist", "seonist", "barunist", "nurist"}
 )
 _BARE_MAJOR_HINT_SET = frozenset(
     {

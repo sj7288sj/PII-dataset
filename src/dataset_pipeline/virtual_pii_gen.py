@@ -75,7 +75,11 @@ _NON_MAJOR_HAK_SUFFIXES: tuple[str, ...] = (
     "대학", "입학", "유학", "휴학", "복학", "방학", "장학",
 )
 
-_EN_UNIV_ABBRS: tuple[str, ...] = ("HANIST", "GAONIST", "SEONIST", "DAONTECH", "NURIST")
+_EN_UNIV_ABBRS: tuple[str, ...] = ("HANIST", "GAONIST", "SEONIST", "BARUNIST", "NURIST")
+_EN_UNIV_FULL_NAMES: tuple[str, ...] = (
+    "Hanbit University", "Gaon University", "Cheongram University",
+    "Barun Institute of Technology", "Solbit National University",
+)
 _REAL_EN_UNIV_ABBRS: frozenset[str] = frozenset({"kaist", "postech", "gist", "unist", "dgist"})
 _SHORT_NO_SUFFIX_CORP_PROB: float = 0.30
 
@@ -226,6 +230,10 @@ class VirtualPIIGenerator:
             return f"{prefix}대학"
         if stripped.lower() in _REAL_EN_UNIV_ABBRS or target in ("카이스트", "포스텍"):
             return self._rng.choice(_EN_UNIV_ABBRS) if stripped.isascii() else f"{prefix}과학기술원"
+        if stripped.isascii() and re.search(
+            r"\b(?:University|College|Institute|School)\b", stripped, re.IGNORECASE
+        ):
+            return self._rng.choice(_EN_UNIV_FULL_NAMES)
         if target.endswith(("고등학교", "중학교", "초등학교")):
             for tier in ("고등학교", "중학교", "초등학교"):
                 if target.endswith(tier):
