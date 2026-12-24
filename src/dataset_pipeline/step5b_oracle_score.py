@@ -21,8 +21,11 @@ from dataset_pipeline.config import (
     INTERMEDIATE_DATA_DIR,
     LONG_TEXT_DILUTION_ABSTRACT_GUARD,
     ROUGEL_WEIGHT,
+    T1_PERSON_NO_RETAIN_GUARD,
     T3_VALUE_EXTRACTION_RETAIN_OVERRIDE,
     T4_EXACT_MATCH_OVERRIDE,
+    T5_ABSTRACT_BERT_RECOVERY_FLOOR,
+    T5_ABSTRACT_PARAPHRASE_GUARD,
     UNUSED_ENTITY_BERT_FLOOR,
     UNUSED_ENTITY_SEMANTIC_REDACT_GUARD,
     UTILITY_DELTA,
@@ -43,6 +46,7 @@ from dataset_pipeline.schemas import (
 
 LOGGER = get_pipeline_logger(__name__)
 _T4_TOKEN_RE = re.compile(r"\b(TRUE|FALSE|UNKNOWN)\b", re.IGNORECASE)
+_T3_PUNCT_NORM_RE = re.compile(r"[\s()\[\]{}\-•·.,:]+")
 
 
 def disable_safetensors_auto_conversion() -> None:
@@ -140,6 +144,14 @@ def _adjust_utility_for_special_cases(
     if orig_clean == mod_clean and orig_clean:
         return 1.0, False
 
+    if (
+        task_type == "T3"
+        and orig_clean
+        and mod_clean
+        and _T3_PUNCT_NORM_RE.sub("", orig_clean) == _T3_PUNCT_NORM_RE.sub("", mod_clean)
+    ):
+        return 1.0, False
+
     orig_insuff = INSUFFICIENT_INFO_TOKEN in orig_clean
     mod_insuff = INSUFFICIENT_INFO_TOKEN in mod_clean
     if orig_insuff != mod_insuff:
@@ -179,13 +191,18 @@ def _is_unused_paraphrase_drift(
     sim: CanonicalSimulationRaw,
     s_bert_redact: float,
     guard_enabled: bool,
+    is_noise: bool = False,
 ) -> bool:
-    """Detect benign phrasing jitter on entities unused in both Y_orig and Y_abstract."""
-    if not guard_enabled or task_type not in ("T1", "T2", "T5"):
+    """Detect benign phrasing/format jitter on entities unused in both Y_orig and Y_abstract."""
+    if not guard_enabled:
         return False
     if sim.orig_contains_value or sim.abstract_contains_placeholder:
         return False
     if INSUFFICIENT_INFO_TOKEN in y_orig or INSUFFICIENT_INFO_TOKEN in sim.y_redact:
+        return False
+    if is_noise and sim.y_redact.strip() == sim.y_abstract_reversed.strip():
+        return True
+    if task_type not in ("T1", "T2", "T5"):
         return False
     return s_bert_redact >= UNUSED_ENTITY_BERT_FLOOR
 
@@ -201,10 +218,51 @@ def _is_long_text_dilution_abstract(
     """Prevent long-output dilution from masking slot-preserving T1/T2 entities as REDACT."""
     if not guard_enabled or task_type not in ("T1", "T2"):
         return False
+    if task_type == "T1" and sim.pii_type == "PERSON":
+        return False
     if not (sim.orig_contains_value and sim.abstract_contains_placeholder):
         return False
     redact_lost_value = bool(surface_value) and (surface_value not in sim.y_redact)
     return redact_lost_value and u_redact >= UTILITY_TAU and u_abstract >= UTILITY_TAU
+
+
+def _apply_t1_person_no_retain_guard(
+    task_type: str,
+    sim: CanonicalSimulationRaw,
+    action: PolicyAction,
+    u_redact: float,
+    u_abstract: float,
+    guard_enabled: bool,
+) -> PolicyAction:
+    """Prevent personal names in T1 summary from ever receiving RETAIN."""
+    if not guard_enabled or task_type != "T1" or sim.pii_type != "PERSON" or action != "RETAIN":
+        return action
+    if sim.abstract_contains_placeholder or (u_abstract - u_redact) >= UTILITY_DELTA:
+        return "ABSTRACT"
+    return "REDACT"
+
+
+def _apply_t5_abstract_paraphrase_guard(
+    task_type: str,
+    sim: CanonicalSimulationRaw,
+    action: PolicyAction,
+    s_bert_redact: float,
+    s_bert_abstract: float,
+    guard_enabled: bool,
+) -> PolicyAction:
+    """Recover T5 ABSTRACT when reverse-sub succeeds semantically despite ROUGE-L jitter."""
+    if not guard_enabled or task_type != "T5" or action != "RETAIN":
+        return action
+    has_rev = sim.orig_contains_value and sim.abstract_contains_placeholder and sim.reverse_sub_hit
+    if not has_rev:
+        return action
+    if INSUFFICIENT_INFO_TOKEN in sim.y_abstract or INSUFFICIENT_INFO_TOKEN in sim.y_redact:
+        return action
+    semantic_preserved = (
+        s_bert_abstract >= T5_ABSTRACT_BERT_RECOVERY_FLOOR
+        and s_bert_abstract >= s_bert_redact - 0.01
+    )
+    return "ABSTRACT" if semantic_preserved else action
 
 
 class KoreanUtilityScorer:
@@ -279,8 +337,12 @@ def _resolve_canonical_decisions(
 ) -> dict[str, tuple[PolicyAction, EntityOracleScore]]:
     """Compute final utility scores and 3-class decisions per canonical group."""
     canon_surface: dict[str, str] = {}
+    canon_is_noise: dict[str, bool] = {}
     for ent in s4.entities:
         canon_surface.setdefault(ent.canonical_id, s4.text[ent.start : ent.end])
+        canon_is_noise[ent.canonical_id] = (
+            canon_is_noise.get(ent.canonical_id, True) and ent.origin == "NOISE"
+        )
 
     decisions: dict[str, tuple[PolicyAction, EntityOracleScore]] = {}
     for sim in raw_rec.simulations:
@@ -299,13 +361,24 @@ def _resolve_canonical_decisions(
         )
         base_action = decide_policy_action(u_r, u_a)
         unused_ov = base_action != "REDACT" and _is_unused_paraphrase_drift(
-            raw_rec.task_type, raw_rec.y_orig, sim, sb_r, unused_semantic_guard
+            raw_rec.task_type,
+            raw_rec.y_orig,
+            sim,
+            sb_r,
+            unused_semantic_guard,
+            is_noise=canon_is_noise.get(sim.canonical_id, False),
         )
         dilution_ov = base_action == "REDACT" and _is_long_text_dilution_abstract(
             raw_rec.task_type, sim, surface, u_r, u_a, dilution_abstract_guard
         )
         action: PolicyAction = (
             "REDACT" if unused_ov else ("ABSTRACT" if dilution_ov else base_action)
+        )
+        action = _apply_t1_person_no_retain_guard(
+            raw_rec.task_type, sim, action, u_r, u_a, T1_PERSON_NO_RETAIN_GUARD
+        )
+        action = _apply_t5_abstract_paraphrase_guard(
+            raw_rec.task_type, sim, action, sb_r, sb_a, T5_ABSTRACT_PARAPHRASE_GUARD
         )
         decisions[sim.canonical_id] = (
             action,

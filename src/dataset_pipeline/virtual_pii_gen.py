@@ -28,6 +28,57 @@ _CORP_SUFFIXES: tuple[str, ...] = (
     "커머스", "인터내셔널", "모빌리티", "소재", "정밀", "홀딩스",
 )
 
+# Suffix-less 2-3 char IT/brand-style company names (reduces Faker suffix bias)
+_KR_SHORT_NO_SUFFIX_CORPS: tuple[str, ...] = (
+    "가온", "누리", "다온", "미르", "나래", "하늘", "바른", "솔빛", "아람", "도담",
+    "마루", "윤슬", "여울", "예담", "산들", "세움", "이룸", "참빛", "늘봄", "한결",
+    "으뜸", "토브", "루트", "브릿지", "스파크", "플로우", "노드", "코어", "큐브",
+    "웨이브", "픽셀", "클라브", "모아", "비전", "오름", "헤윰",
+)
+
+_KR_DEPT_HAKGWA: tuple[str, ...] = (
+    "컴퓨터공학과", "소프트웨어학과", "인공지능학과", "데이터사이언스학과", "전자공학과",
+    "정보통신공학과", "산업공학과", "기계공학과", "정보보호학과", "경영학과",
+    "경제학과", "통계학과", "수학과", "물리학과", "화학공학과",
+    "디지털미디어학과", "바이오공학과", "신소재공학과", "시각디자인학과", "행정학과",
+)
+
+_KR_DEPT_HAKBU: tuple[str, ...] = (
+    "컴퓨터공학부", "소프트웨어학부", "전기전자공학부", "글로벌미디어학부", "인공지능융합학부",
+    "데이터과학부", "기계항공공학부", "로봇공학부", "경영학부", "미디어학부",
+)
+
+_KR_DEPT_JEONGONG: tuple[str, ...] = (
+    "컴퓨터공학전공", "인공지능전공", "빅데이터전공", "클라우드공학전공",
+    "사이버보안전공", "금융공학전공", "소프트웨어전공", "데이터분석전공",
+)
+
+_KR_MAJOR_GONGHAK: tuple[str, ...] = (
+    "컴퓨터공학", "전자공학", "정보통신공학", "산업공학", "기계공학",
+    "화학공학", "바이오공학", "신소재공학", "소프트웨어공학", "데이터공학",
+    "전기공학", "로봇공학", "항공우주공학",
+)
+
+_KR_MAJOR_HAK: tuple[str, ...] = (
+    "전산학", "경영학", "경제학", "통계학", "물리학",
+    "수학", "컴퓨터과학", "행정학", "심리학", "건축학", "법학",
+)
+
+_KR_BARE_MAJORS: frozenset[str] = frozenset(
+    {
+        "컴퓨터과학", "컴퓨터 과학", "전산학", "경영학", "경제학", "통계학",
+        "물리학", "수학", "행정학", "심리학", "건축학", "법학", "디자인학",
+        "데이터사이언스", "인공지능", "소프트웨어",
+    }
+)
+_NON_MAJOR_HAK_SUFFIXES: tuple[str, ...] = (
+    "대학", "입학", "유학", "휴학", "복학", "방학", "장학",
+)
+
+_EN_UNIV_ABBRS: tuple[str, ...] = ("HANIST", "GAONIST", "SEONIST", "DAONTECH", "NURIST")
+_REAL_EN_UNIV_ABBRS: frozenset[str] = frozenset({"kaist", "postech", "gist", "unist", "dgist"})
+_SHORT_NO_SUFFIX_CORP_PROB: float = 0.30
+
 _EN_ORG_FIRST: tuple[str, ...] = (
     "Apex", "BluePeak", "Crestline", "Northstar", "Harborview", "Summit",
     "Pacific", "Vanguard", "Silverline", "Meridian", "Brightwave", "Clearwater",
@@ -135,35 +186,84 @@ class VirtualPIIGenerator:
             return self._rng.choice(_KR_SURNAMES)
         return str(self._ko_faker.name())
 
-    def _gen_affiliation(self, orig: str) -> str:
-        """Generate subtype-preserving school, university, bank, hospital, or company."""
-        stripped = orig.strip()
-        prefix = self._rng.choice(_ORG_PREFIXES)
-        if stripped.endswith("대학원"):
+    def _gen_department(self, stripped: str) -> str | None:
+        """Generate subtype-preserving department/major name when original is academic dept."""
+        if stripped.endswith("학부"):
+            return self._rng.choice(_KR_DEPT_HAKBU)
+        if stripped.endswith("전공"):
+            return self._rng.choice(_KR_DEPT_JEONGONG)
+        if stripped.endswith(("학과", "계열")):
+            return self._rng.choice(_KR_DEPT_HAKGWA)
+        if stripped.endswith("공학"):
+            return self._rng.choice(_KR_MAJOR_GONGHAK)
+        is_bare_hak = (
+            stripped in _KR_BARE_MAJORS
+            or (
+                len(stripped) >= 3
+                and stripped.endswith("학")
+                and not stripped.endswith(_NON_MAJOR_HAK_SUFFIXES)
+            )
+        )
+        if is_bare_hak:
+            return self._rng.choice(_KR_MAJOR_HAK)
+        return None
+
+    def _gen_school_or_institution(self, stripped: str, prefix: str) -> str | None:
+        """Generate school, university (full/abbreviated), institute, bank, or hospital."""
+        ko_core = re.sub(r"[A-Z][A-Za-z]{1,18}$", "", stripped) if not stripped.isascii() else ""
+        target = ko_core or stripped
+        if target.endswith("대학원"):
             return f"{prefix}대학교 대학원"
-        if stripped.endswith("대학교"):
+        if target.endswith("과학기술원"):
+            return f"{prefix}과학기술원"
+        if target.endswith("기술원"):
+            return f"{prefix}기술원"
+        if target.endswith("교육원"):
+            return f"{prefix}교육원"
+        if target.endswith("대학교"):
             return f"{prefix}대학교"
-        if stripped.endswith("대학"):
+        if target.endswith("대학"):
             return f"{prefix}대학"
-        if stripped.endswith(("고등학교", "중학교", "초등학교")):
+        if stripped.lower() in _REAL_EN_UNIV_ABBRS or target in ("카이스트", "포스텍"):
+            return self._rng.choice(_EN_UNIV_ABBRS) if stripped.isascii() else f"{prefix}과학기술원"
+        if target.endswith(("고등학교", "중학교", "초등학교")):
             for tier in ("고등학교", "중학교", "초등학교"):
-                if stripped.endswith(tier):
+                if target.endswith(tier):
                     return f"{prefix}{tier}"
-        if stripped.endswith("은행"):
+        if 2 <= len(target) <= 5 and target.endswith(("여고", "외고", "과학고", "고")):
+            return f"{prefix}고"
+        if 2 <= len(target) <= 5 and target.endswith("대"):
+            return f"{prefix}대"
+        if target.endswith("은행"):
             return f"{prefix}은행"
-        if stripped.endswith(("병원", "의료원")):
+        if target.endswith(("병원", "의료원")):
             return f"{prefix}병원"
-        if stripped.endswith(("연구소", "센터", "연구원")):
+        if target.endswith(("연구소", "센터", "연구원")):
             return f"{prefix}연구소"
+        return None
+
+    def _gen_affiliation(self, orig: str) -> str:
+        """Generate subtype-preserving department, school, university, institution, or company."""
+        stripped = orig.strip()
+        dept = self._gen_department(stripped)
+        if dept is not None:
+            return dept
+
+        prefix = self._rng.choice(_ORG_PREFIXES)
+        inst = self._gen_school_or_institution(stripped, prefix)
+        if inst is not None:
+            return inst
+
         if stripped and stripped.isascii():
             return f"{self._rng.choice(_EN_ORG_FIRST)} {self._rng.choice(_EN_ORG_SECOND)}"
 
-        corp = f"{prefix}{self._rng.choice(_CORP_SUFFIXES)}"
         if stripped.startswith("(주)"):
-            return f"(주){corp}"
+            return f"(주){prefix}{self._rng.choice(_CORP_SUFFIXES)}"
         if stripped.startswith("주식회사"):
-            return f"주식회사 {corp}"
-        return corp
+            return f"주식회사 {prefix}{self._rng.choice(_CORP_SUFFIXES)}"
+        if len(stripped) <= 3 or self._rng.random() < _SHORT_NO_SUFFIX_CORP_PROB:
+            return self._rng.choice(_KR_SHORT_NO_SUFFIX_CORPS)
+        return f"{prefix}{self._rng.choice(_CORP_SUFFIXES)}"
 
     def _gen_phone(self, orig: str) -> str:
         """Generate synthetic Korean phone number preserving mobile/landline/intl style."""
@@ -199,11 +299,15 @@ class VirtualPIIGenerator:
         return f"{city_dist} {road} {building}"
 
     def _gen_dob(self, orig: str) -> str:
-        """Generate synthetic birth date preserving Korean or delimited format."""
+        """Generate synthetic birth date preserving format and approximate birth year."""
+        stripped = orig.strip()
         year = self._rng.randint(1984, 2004)
+        if not stripped.endswith("년생"):
+            m_year = re.search(r"(?<!\d)(19[5-9]\d|200\d)(?!\d)", stripped)
+            if m_year:
+                year = int(m_year.group(1))
         month = self._rng.randint(1, 12)
         day = self._rng.randint(1, 28)
-        stripped = orig.strip()
         if stripped.endswith("년생"):
             return f"{year}년생"
         if "." in stripped:

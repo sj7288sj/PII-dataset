@@ -51,7 +51,7 @@ _NOISE_TEMPLATES: dict[PIIType, tuple[str, ...]] = {
     "PERSON": (
         "{time} 친구 {val}님과 함께 {meeting} 약속을 잡았습니다.",
         "{hobby}에서 새로 알게 된 {val}님이 사진을 공유해 주셨습니다.",
-        "부재중 {item}은 옆집 {val}님이 대신 받아 주셨습니다.",
+        "부재중 {item}{item_topic} 옆집 {val}님이 대신 받아 주셨습니다.",
         "이번 주말 {meeting} 일정은 {val}님과 조율 중입니다.",
         "{time} 동창 {val}님에게 안부 연락이 왔습니다.",
         "헬스장 담당 트레이너 {val} 선생님과 운동 일정을 변경했습니다.",
@@ -153,6 +153,17 @@ class CoreAugmentClause:
     clause_text: str
 
 
+def _hangul_topic_particle(phrase: str) -> str:
+    """Return Korean topic particle ('은' or '는') matching the last syllable's coda."""
+    trimmed = phrase.strip()
+    if not trimmed:
+        return "은"
+    code = ord(trimmed[-1])
+    if 0xAC00 <= code <= 0xD7A3:
+        return "은" if (code - 0xAC00) % 28 != 0 else "는"
+    return "은"
+
+
 def _render_single_slot(template: str, pii_value: str, **extras: str) -> tuple[str, int, int]:
     """Render a template containing '{val}' and return exact (text, start, end) of pii_value."""
     marker = "__PII_SLOT_MARKER__"
@@ -197,11 +208,13 @@ def generate_background_noise_pool(
         elif pii_type == "ADDRESS":
             orig_hint = "서울특별시 서초구 반포대로 142"
         pii_val = gen.generate(pii_type, original_surface=orig_hint)
+        item = rng.choice(_DELIVERY_ITEMS)
         text, start, end = _render_single_slot(
             template,
             pii_val,
             time=rng.choice(_TIME_CUES),
-            item=rng.choice(_DELIVERY_ITEMS),
+            item=item,
+            item_topic=_hangul_topic_particle(item),
             hobby=rng.choice(_HOBBY_ACTIVITIES),
             meeting=rng.choice(_MEETING_REASONS),
         )

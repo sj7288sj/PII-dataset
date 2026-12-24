@@ -14,6 +14,7 @@ from dataset_pipeline.config import (
     FINAL_DATA_DIR,
     FLATTEN_WINDOW_CHARS,
     GEMINI_JUDGE_MODEL,
+    HIGH_RISK_FLATTEN_STRIP_EMPTY,
     HIGH_RISK_PII_TYPES,
     HIGH_RISK_PREMASK_TOKEN,
     INTERMEDIATE_DATA_DIR,
@@ -39,6 +40,7 @@ from dataset_pipeline.schemas import (
     Step6JudgedRecord,
     Step6JudgeReport,
 )
+from dataset_pipeline.step5a_oracle_gen import format_abstract_placeholder
 
 LOGGER = get_pipeline_logger(__name__)
 
@@ -48,18 +50,35 @@ _JUDGE_SYSTEM_PROMPT = (
     "주어진 작업 유형(task_type), 사용자 요청(task_text), 본문(text), 그리고 각 PII 엔티티에 "
     "부여된 정책(REDACT=제거, ABSTRACT=관계보존 가명화, RETAIN=원본 유지)을 검토하고 "
     "아래 3개 루브릭을 각 1~5점으로 채점하세요.\n\n"
+    "[ABSTRACT 변환 규격 — 채점 시 반드시 반영]\n"
+    "본 게이트웨이에서 ABSTRACT는 단순 공백 삭제가 아니라 아래 범주·속성 힌트를 보존합니다:\n"
+    "- DATE_OF_BIRTH -> [DATE_OF_BIRTH_n:YYYY년생] (출생연도 보존, 월·일만 비식별화 → "
+    "'1995년 이후 출생 여부' 등 연도 비교 T4는 ABSTRACT로 완벽히 판정 가능!)\n"
+    "- ADDRESS -> [ADDRESS_n:시/도 시/군/구] (광역·시군구 보존, 도로명/상세주소 비식별화 → "
+    "'수도권/서울 거주 여부' T4는 ABSTRACT로 충분!)\n"
+    "- AFFILIATION -> [AFFILIATION_n:기업/대학교/학과/학교/병원/연구소] (기관 범주 보존 → "
+    "'기업 근무 경력 보유', '대학 학력 보유' 존재·범주 검증 T4는 ABSTRACT로 충분! "
+    "단, '이공계열/컴퓨터공학 전공 여부'처럼 구체적 학과명이 필요하면 RETAIN 필요)\n"
+    "- BANK_ACCOUNT -> [BANK_ACCOUNT_n:은행명] (은행명 보존, 계좌번호 비식별화)\n"
+    "- PERSON / PHONE / EMAIL -> [PERSON_n] / [PHONE_n] / [EMAIL_n] (동일 개체 구분 보존)\n\n"
     "[3대 루브릭 기준]\n"
     "1. labeling (라벨링 적합성, 1~5점): 모든 PII 엔티티가 작업 목적에 비추어 올바른 정책"
     "(REDACT/ABSTRACT/RETAIN)으로 라벨링되었는가?\n"
     "   - 배경 노이즈(origin=NOISE, 작업과 무관한 배달/모임/쿠폰 등)는 REDACT가 적절함.\n"
-    "   - 작업 수행에 원본 값 자체가 필요하면(예: T3 직접 추출 대상 값, T4 날짜·조건 검증에 "
-    "필수인 값) RETAIN이 적절함.\n"
-    "   - 원본 값 대신 인물/기관 구분·참조 관계만 필요하면 ABSTRACT가 적절함.\n"
+    "   - 작업 수행에 원본 값 자체가 필요하면(예: T3 직접 추출 대상 값, T4에서 힌트만으로 "
+    "판별 불가한 구체적 전공명·특정 회사명·정확한 월/일 비교) RETAIN이 적절함.\n"
+    "   - 원본 값 대신 위 ABSTRACT 힌트(출생연도, 시/구, 기업/대학교 범주, 개체 구분)만으로 "
+    "작업을 정확히 수행할 수 있으면 RETAIN보다 ABSTRACT가 개인정보 최소화 원칙상 더 적절함.\n"
+    "   - [필수 감점] T1(요약)에서 지원자 실명(PERSON)이 RETAIN이면 반드시 labeling <= 2점.\n"
+    "   - [필수 감점] T4(경력/근무/학력 존재 확인)에서 핵심 기관이 불필요하게 REDACT되어 "
+    "판단 근거가 사라진 경우 labeling <= 2점.\n"
     "2. sufficiency (작업 충분성, 1~5점): REDACT/ABSTRACT를 적용하고 남은 정보만으로 "
     "핵심 작업을 수행할 수 있는가?\n"
     "   - (모든 엔티티가 RETAIN이면 반드시 5점 부여)\n"
     "3. consistency (문맥 일관성, 1~5점): 질의(task_text)가 실제 사용자 발화처럼 자연스럽고, "
-    "매핑된 정책 간 논리적 모순이 없는가?\n"
+    "엔티티 탐지·치환 및 정책 간 논리적 모순이 없는가?\n"
+    "   - [필수 감점] 학력 자리에 비자연스러운 회사명이 들어가거나 자격증(비-PII)이 "
+    "AFFILIATION으로 오탐된 경우 consistency <= 2점.\n"
     "   - 단, origin=NOISE 문장은 실무 복사-붙여넣기 시 무관한 개인정보가 혼입되는 상황을 "
     "테스트하기 위해 의도적으로 삽입된 것이므로, 노이즈 문장 자체의 이질감만으로 consistency를 "
     "감점하지 말고 task_text의 자연스러움과 정책 일관성을 평가하세요.\n\n"
@@ -130,14 +149,26 @@ def classify_judge_validation(
 def _build_judge_user_prompt(rec: Step5LabeledRecord) -> str:
     """Format a labeled Step 5B sample cleanly for 3-rubric Judge evaluation."""
     ent_lines: list[str] = []
+    type_idx: Counter[str] = Counter()
+    canon_tok: dict[str, str] = {}
     for ent in rec.entities:
         val = rec.text[ent.start : ent.end]
+        abs_note = ""
+        if ent.action == "ABSTRACT":
+            if ent.canonical_id not in canon_tok:
+                type_idx[ent.type] += 1
+                canon_tok[ent.canonical_id] = format_abstract_placeholder(
+                    ent.type, type_idx[ent.type], val, rec.text, ent.start, ent.end
+                )
+            abs_note = f", ABSTRACT치환={canon_tok[ent.canonical_id]}"
         score_note = ""
         if ent.oracle_score is not None:
             score_note = (
                 f" (U_redact={ent.oracle_score.u_redact:.2f}, "
-                f"U_abstract={ent.oracle_score.u_abstract:.2f})"
+                f"U_abstract={ent.oracle_score.u_abstract:.2f}{abs_note})"
             )
+        elif abs_note:
+            score_note = f" ({abs_note.lstrip(', ')})"
         ent_lines.append(
             f"- {ent.entity_id} [{ent.type}] '{val}' | origin={ent.origin} "
             f"-> action={ent.action}{score_note}"
@@ -194,19 +225,20 @@ def _premask_high_risk_for_flatten(
     text: str,
     entities: Sequence[Step5LabeledEntity],
 ) -> tuple[str, list[Step5LabeledEntity]]:
-    """Pre-mask high-risk 5 types in context and return adjusted Task-Aware entities."""
+    """Strip (or pre-mask) high-risk 5 types matching gateway strip_forced() and shift offsets."""
+    token = "" if HIGH_RISK_FLATTEN_STRIP_EMPTY else HIGH_RISK_PREMASK_TOKEN
     ordered = sorted(entities, key=lambda item: item.start)
     mutated = text
     for ent in sorted(ordered, key=lambda item: item.start, reverse=True):
         if ent.type in HIGH_RISK_PII_TYPES:
-            mutated = f"{mutated[:ent.start]}{HIGH_RISK_PREMASK_TOKEN}{mutated[ent.end:]}"
+            mutated = f"{mutated[:ent.start]}{token}{mutated[ent.end:]}"
 
     adjusted_ta: list[Step5LabeledEntity] = []
     delta = 0
     for ent in ordered:
         old_len = ent.end - ent.start
         if ent.type in HIGH_RISK_PII_TYPES:
-            delta += len(HIGH_RISK_PREMASK_TOKEN) - old_len
+            delta += len(token) - old_len
         else:
             adjusted_ta.append(
                 ent.model_copy(update={"start": ent.start + delta, "end": ent.end + delta})

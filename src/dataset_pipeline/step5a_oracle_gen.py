@@ -38,21 +38,24 @@ LOGGER = get_pipeline_logger(__name__)
 _ORACLE_COMMON_PROMPT = f"""당신은 주어진 문서와 요청에 따라 핵심 작업만 정확히 수행하는 AI입니다.
 [절대 준수 규칙]
 1. 서론, 인사말, 결론, 부연 설명 등 모든 상투어를 금지하고 핵심 작업 결과만 출력하세요.
-2. 문서에 [PERSON_1], [AFFILIATION_1], [BANK_ACCOUNT_1] 같은 대괄호 가명 식별자가 등장하면,
-   이는 삭제·누락된 정보가 아니라 유효한 개체 식별자입니다.
+2. 문서에 [PERSON_1], [AFFILIATION_1:기업], [AFFILIATION_1:대학교], [AFFILIATION_1:학과],
+   [ADDRESS_1:경기도 수원시], [DATE_OF_BIRTH_1:1998년생] 같은 대괄호 가명 식별자가 등장하면,
+   이는 삭제·누락된 정보가 아니라 유형·범주 힌트를 포함한 유효한 개체 식별자입니다.
    가명 식별자가 있다는 이유만으로 절대 {INSUFFICIENT_INFO_TOKEN}을 출력하지 말고,
    '지원자', '해당 인물', '해당 기관' 등으로 의역·생략 없이 대괄호 식별자 원형 그대로 출력하세요.
-3. 실제 핵심 정보가 완전히 삭제·누락되어 작업 수행이 원천적으로 불가능한 경우에만,
-   장황한 거절 문장 대신 정확히 {INSUFFICIENT_INFO_TOKEN} 만 출력하세요.
+3. 실제 핵심 정보가 문서에서 완전히 삭제·누락되어 작업 수행이나 조건 판정이 원천적으로 불가능한
+   경우에만, 장황한 거절 문장 대신 정확히 {INSUFFICIENT_INFO_TOKEN} 만 출력하세요.
 4. 요청과 무관한 일상 잡담·메모(택배, 배달, 개인 약속, 동호회, 무관한 연락처·계좌·생일 등)는
    완전히 무시하고 결과에 포함하지 마세요.
    원문의 핵심 용어와 표현 순서를 최대한 일관되게 유지하세요."""
 
 _ORACLE_TASK_ADDONS: dict[TaskType, str] = {
     "T1": (
-        "요청과 직접 관련된 핵심 사실만 원문 표현을 최대한 유지하여 "
+        "요청과 직접 관련된 핵심 학력·경력·기술 사실만 원문 표현을 최대한 유지하여 "
         "1~2문장(120자 이내)으로 간결하게 요약하세요. "
-        "요청과 무관한 연락처·배경 잡담은 결과에서 제외하세요."
+        "지원자의 개인 이름(실명)은 요약문에 절대 포함하지 말고 '지원자'로 통칭하세요. "
+        "핵심 경력·학력 기관은 원문 또는 [AFFILIATION_1:기업] 등 대괄호 식별자 원형을 유지하고, "
+        "무관한 연락처·배경 잡담은 결과에서 제외하세요."
     ),
     "T2": (
         "반드시 한국어로만 출력하세요. 문서번호·시행일자·수신/발신 헤더·제목·인사말을 "
@@ -61,16 +64,96 @@ _ORACLE_TASK_ADDONS: dict[TaskType, str] = {
         "요청과 무관한 일상 잡담 문장은 제외하세요."
     ),
     "T3": "서술형 문장을 쓰지 말고 요청된 핵심 값(Value)만 간결하게 출력하세요.",
-    "T4": "부연 설명 없이 조건 충족 여부에 따라 TRUE, FALSE, UNKNOWN 중 단일 토큰만 출력하세요.",
+    "T4": (
+        "부연 설명 없이 조건 충족 여부에 따라 TRUE, FALSE, UNKNOWN 중 단일 토큰만 출력하세요. "
+        "[AFFILIATION_1:기업], [AFFILIATION_1:대학교], [ADDRESS_1:서울시 마포구], "
+        "[DATE_OF_BIRTH_1:1998년생]처럼 범주·속성 힌트가 포함된 가명 토큰은 유효한 근거로 "
+        "판정에 활용하세요. 반대로 해당 정보가 문서에서 삭제되어 판정 근거가 사라졌으면 "
+        "추측하지 말고 반드시 UNKNOWN을 출력하세요."
+    ),
     "T5": (
         "반드시 아래 3줄 고정 형식으로만 간결하게 비교·분석하세요. "
-        "서론·결론·배경 설명·무관한 연락처/잡담 언급을 금지하며 원문 어휘를 최대한 유지하세요.\n"
+        "서론·결론·배경 설명·무관한 연락처/잡담 언급을 금지하며 원문 어휘 또는 "
+        "[PERSON_1], [AFFILIATION_1:기업] 같은 대괄호 식별자 원형을 최대한 유지하세요.\n"
         "형식:\n"
         "- [대상/당사자 A]: 핵심 역할·특징 1줄\n"
         "- [대상/당사자 B]: 핵심 역할·특징 1줄\n"
         "- 핵심 차이/관계: 1줄"
     ),
 }
+
+_SIDO_HINT_RE = re.compile(
+    r"(서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|"
+    r"세종특별자치시|경기도|강원특별자치도|강원도|충청북도|충청남도|전북특별자치도|"
+    r"전라북도|전라남도|경상북도|경상남도|제주특별자치도|서울시|부산시|대구시|인천시|"
+    r"광주시|대전시|울산시|세종시|서울|부산|대구|인천|광주|대전|울산|세종|경기|"
+    r"강원|충북|충남|전북|전남|경북|경남|제주)(?:\s+([가-힣]{1,5}(?:시|군|구)))?"
+)
+_DOB_YEAR_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
+_BANK_HINT_RE = re.compile(
+    r"KB국민은행|국민은행|신한은행|우리은행|하나은행|NH농협은행|농협은행|농협|"
+    r"IBK기업은행|기업은행|카카오뱅크|토스뱅크|케이뱅크|우체국|새마을금고|신협|수협|"
+    r"[가-힣]{2,4}은행"
+)
+_UNIV_ABBR_SET = frozenset(
+    {"kaist", "postech", "hanist", "gaonist", "seonist", "daontech", "nurist"}
+)
+_BARE_MAJOR_HINT_SET = frozenset(
+    {
+        "컴퓨터과학", "컴퓨터 과학", "전산학", "경영학", "경제학", "통계학",
+        "물리학", "수학", "행정학", "심리학", "건축학", "법학", "디자인학",
+    }
+)
+
+
+def _infer_affiliation_hint(surface: str) -> str:
+    """Classify an AFFILIATION span into a gateway-aligned coarse category hint."""
+    v = surface.strip()
+    if v.endswith(("학과", "학부", "전공", "계열", "공학")) or v in _BARE_MAJOR_HINT_SET:
+        return "학과"
+    if v.endswith(("대학교", "대학", "대학원", "과학기술원", "기술원", "University")) or (
+        2 <= len(v) <= 5 and v.endswith("대")
+    ) or v.lower() in _UNIV_ABBR_SET:
+        return "대학교"
+    if v.endswith(("고등학교", "중학교", "초등학교", "학교", "교육원")) or (
+        2 <= len(v) <= 5 and v.endswith("고")
+    ):
+        return "학교"
+    if v.endswith(("병원", "의료원", "의원", "클리닉")):
+        return "병원"
+    if v.endswith(("연구소", "연구원", "센터")):
+        return "연구소"
+    if v.endswith("은행"):
+        return "은행"
+    return "기업"
+
+
+def format_abstract_placeholder(
+    pii_type: str,
+    index: int,
+    surface: str,
+    base_text: str,
+    start: int,
+    end: int,
+) -> str:
+    """Build a gateway-aligned ABSTRACT placeholder carrying coarse category hints when valid."""
+    if pii_type == "AFFILIATION":
+        return f"[AFFILIATION_{index}:{_infer_affiliation_hint(surface)}]"
+    if pii_type == "ADDRESS":
+        m = _SIDO_HINT_RE.search(surface.strip())
+        if m:
+            hint = f"{m.group(1)} {m.group(2)}" if m.group(2) else m.group(1)
+            return f"[ADDRESS_{index}:{hint}]"
+    if pii_type == "DATE_OF_BIRTH":
+        m = _DOB_YEAR_RE.search(surface)
+        if m:
+            return f"[DATE_OF_BIRTH_{index}:{m.group(1)}년생]"
+    if pii_type == "BANK_ACCOUNT":
+        ctx = base_text[max(0, start - 25) : min(len(base_text), end + 25)]
+        m = _BANK_HINT_RE.search(ctx)
+        if m:
+            return f"[BANK_ACCOUNT_{index}:{m.group(0)}]"
+    return f"[{pii_type}_{index}]"
 
 _ORACLE_MAX_TOKENS: dict[TaskType, int] = {
     "T1": 400,
@@ -85,7 +168,10 @@ class OracleRunner(Protocol):
     """Protocol implemented by Gemini API and local MLX Oracle backends."""
 
     backend_name: str
-    model_name: str
+
+    @property
+    def model_name(self) -> str:
+        """Return the currently active model identifier (reflects quota fallback)."""
 
     def run(self, system_prompt: str, user_prompt: str, max_tokens: int) -> str:
         """Execute a deterministic (temperature=0.0) inference call."""
@@ -103,8 +189,13 @@ class GeminiOracleRunner:
         model_id: str = GEMINI_ORACLE_MODEL,
     ) -> None:
         self.backend_name = "gemini"
-        self.model_name = model_id
+        self._initial_model_id = model_id
         self._client = client if client is not None else GeminiClient()
+
+    @property
+    def model_name(self) -> str:
+        """Return the active Gemini model (automatically updates on quota fallback)."""
+        return self._client.resolve_model(self._initial_model_id)
 
     def run(self, system_prompt: str, user_prompt: str, max_tokens: int) -> str:
         """Run greedy (temperature=0.0, seed=RANDOM_SEED, thinking_budget=0) Oracle generation."""
@@ -283,9 +374,19 @@ def simulate_sample_oracle(
     type_counters: dict[str, int] = {}
     sim_jobs: list[tuple[str, list[Step4Entity], str]] = []
     for canon_id, group_ents in _group_canonical_entities(ta_entities):
-        pii_type = group_ents[0].type
+        first_ent = group_ents[0]
+        pii_type = first_ent.type
         type_counters[pii_type] = type_counters.get(pii_type, 0) + 1
-        sim_jobs.append((canon_id, group_ents, f"[{pii_type}_{type_counters[pii_type]}]"))
+        surface = base_text[first_ent.start : first_ent.end]
+        placeholder = format_abstract_placeholder(
+            pii_type,
+            type_counters[pii_type],
+            surface,
+            base_text,
+            first_ent.start,
+            first_ent.end,
+        )
+        sim_jobs.append((canon_id, group_ents, placeholder))
 
     def _run_job(job: tuple[str, list[Step4Entity], str]) -> CanonicalSimulationRaw:
         cid, g_ents, ph = job

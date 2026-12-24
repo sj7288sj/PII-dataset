@@ -23,9 +23,9 @@ UTILITY_DELTA: float = 0.05
 BERTSCORE_WEIGHT: float = 0.6
 ROUGEL_WEIGHT: float = 0.4
 
-# Judge edge-case thresholds (Step 6)
-JUDGE_MIN_RUBRIC_PASS: int = 3
-JUDGE_MIN_TOTAL_PASS: int = 11
+# Judge edge-case thresholds (Step 6 — v2 strict filter: every rubric >= 4, total >= 13)
+JUDGE_MIN_RUBRIC_PASS: int = 4
+JUDGE_MIN_TOTAL_PASS: int = 13
 
 # Train / Validation / Test split ratios
 SPLIT_RATIOS: dict[Literal["train", "val", "test"], float] = {
@@ -41,11 +41,14 @@ BERTSCORE_MODEL: str = os.getenv("BERTSCORE_MODEL", "beomi/KcELECTRA-base-v2022"
 GEMINI_SYNTH_MODEL: str = os.getenv("GEMINI_SYNTH_MODEL", "gemini-3.8-flash")
 GEMINI_ORACLE_MODEL: str = os.getenv("GEMINI_ORACLE_MODEL", "gemini-3.8-flash")
 GEMINI_JUDGE_MODEL: str = os.getenv("GEMINI_JUDGE_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL_QUOTA_FALLBACKS: dict[str, str] = {
+    "gemini-3.8-flash": "gemini-3.6-flash",
+}
 ORACLE_BACKEND: str = os.getenv("ORACLE_BACKEND", "gemini")
 CLASSIFIER_BASE_MODEL: str = "klue/roberta-base"
 
-# API cost guard and pricing (USD per 1M input / output tokens)
-MAX_API_BUDGET_USD: float = float(os.getenv("MAX_API_BUDGET_USD", "4.50"))
+# API cost guard and pricing (USD per 1M input / output tokens; 20,000 KRW ceiling safety cap)
+MAX_API_BUDGET_USD: float = float(os.getenv("MAX_API_BUDGET_USD", "12.00"))
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "gemini-3.8-flash": (0.75, 3.75),
     "gemini-3.6-flash": (0.75, 3.75),
@@ -147,9 +150,13 @@ HIGH_RISK_PREMASK_TOKEN: str = "[MASKED_HIGH_RISK]"
 INSUFFICIENT_INFO_TOKEN: str = "[INSUFFICIENT_INFO]"
 T3_VALUE_EXTRACTION_RETAIN_OVERRIDE: bool = True
 T4_EXACT_MATCH_OVERRIDE: bool = True
+T1_PERSON_NO_RETAIN_GUARD: bool = True
+T5_ABSTRACT_PARAPHRASE_GUARD: bool = True
+T5_ABSTRACT_BERT_RECOVERY_FLOOR: float = 0.86
 UNUSED_ENTITY_SEMANTIC_REDACT_GUARD: bool = True
 UNUSED_ENTITY_BERT_FLOOR: float = 0.78
 LONG_TEXT_DILUTION_ABSTRACT_GUARD: bool = True
+HIGH_RISK_FLATTEN_STRIP_EMPTY: bool = True
 BERTSCORE_NUM_LAYERS: int = 12
 KLUE_MAX_TOKENS: int = 512
 FLATTEN_WINDOW_CHARS: int = 420

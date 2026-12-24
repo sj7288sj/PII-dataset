@@ -63,15 +63,63 @@ _DOB_RE = re.compile(
 )
 _DOB_CTX_RE = re.compile(r"(?:생년월일|출생|생일|태어나|태생|dob|birth)", re.IGNORECASE)
 
-# Partial-masking boosters (Step 2 spec: XX대학교, OO중학교, 홍*동, OO시 XX구)
+# Korean-particle-aware boundary: allows particles ('에서', '의', '와'...) while blocking compounds
+_KR_PARTICLE_LOOKAHEAD = (
+    r"(?:(?![가-힣A-Za-z0-9])|"
+    r"(?=(?:에서|으로|으로부터|부터|까지|처럼|보다|이랑|은|는|이|가|을|를|의|에|로|와|과|도|만|랑)"
+    r"(?![가-힣A-Za-z0-9])))"
+)
+
+# Partial-masking & synthetic-placeholder boosters
+# (e.g. XX대학교, OO중학교, ABC 테크 회사, DEF 사업팀, A사, ABC Corp, 홍*동, OO시 XX구)
 _MASKED_AFFIL_RE = re.compile(
-    r"(?<![가-힣A-Za-z0-9])(?:[XO○□△]{2,4}|[가-힣]{1,2}[XO○]{2,3})"
-    r"(?:대학교|대학원|대학|고등학교|중학교|초등학교|기업|회사|그룹|은행|병원|"
-    r"연구소|센터|전자|물산|무역|상사|테크|솔루션|증권|카드|보험|건설|제약|화학)"
-    r"(?![가-힣])"
+    r"(?<![가-힣A-Za-z0-9])"
+    r"(?:[XO○□△]{2,4}|AA|BB|CC|DD|YY|ZZ|XY|ABC|DEF|GHI|XYZ|[가-힣]{1,2}[XO○]{2,3})\s?"
+    r"(?:(?:테크|솔루션|소프트|컴퍼니|시스템즈)(?:\s?(?:회사|기업))?|"
+    r"대학교|대학원|대학|고등학교|중학교|초등학교|기업|회사|그룹|은행|병원|"
+    r"연구소|센터|전자|물산|무역|상사|증권|카드|보험|건설|제약|화학|"
+    r"사업팀|사업부|개발팀|연구팀|본부)" + _KR_PARTICLE_LOOKAHEAD
+)
+_SINGLE_LETTER_AFFIL_RE = re.compile(
+    r"(?<![가-힣A-Za-z0-9])[A-DXYZ](?:\s?(?:회사|기업|대학교|대학)|사)" + _KR_PARTICLE_LOOKAHEAD
+)
+_PLACEHOLDER_EN_CORP_RE = re.compile(
+    r"(?<![가-힣A-Za-z0-9])(?:ABC|DEF|GHI|XYZ|XX|YY|ZZ|OO)\s+"
+    r"(?:Corp\.?|Inc\.?|Ltd\.?|Co\.?)" + _KR_PARTICLE_LOOKAHEAD
+)
+_ENGLISH_CORP_RE = re.compile(
+    r"(?<![A-Za-z0-9])"
+    r"(?:[A-Z][A-Za-z0-9&.-]*(?:\s+[A-Z][A-Za-z0-9&.-]*){0,2}\s+"
+    r"(?:Electronics|Technologies|Technology|Telecom|Enterprise|Entertainment|"
+    r"Mobility|Payments|Motors?|Semiconductor|Biosciences|Holdings|Industries|"
+    r"Logistics|Commerce|Studios|Corp\.?|Inc\.?|Ltd\.?|LLC)|"
+    r"Naver\s+Cloud\s+Platform|"
+    r"(?:Google|Microsoft|Apple|Amazon|Meta)\s+Korea)"
+    + _KR_PARTICLE_LOOKAHEAD
+)
+_EN_CORP_STOP_PREFIXES: frozenset[str] = frozenset(
+    {
+        "Senior", "Junior", "Lead", "Staff", "Principal", "Software", "Backend",
+        "Frontend", "Mobile", "Cloud", "Data", "Systems", "System", "Engineer",
+        "Developer", "Manager", "Intern", "Director", "Architect", "Analyst",
+        "Scientist", "Consultant", "Designer", "Location", "Company", "Experience",
+        "Education", "Skills", "AWS", "Azure", "GCP", "Python", "Java", "React",
+        "Docker", "Linux", "Git", "SQL", "ARVR", "ML", "NLP", "SDK", "API", "GPU", "CPU",
+    }
 )
 _MASKED_CORP_PREFIX_RE = re.compile(
-    r"(?:\(주\)|주식회사)\s*[XO○□△]{2,4}[가-힣]{0,4}(?![가-힣])"
+    r"(?:\(주\)|주식회사)\s*[XO○□△]{2,4}[가-힣]{0,4}" + _KR_PARTICLE_LOOKAHEAD
+)
+_LABELED_PERSON_RE = re.compile(
+    r"(?:^|[\n\r])[\s*\-•·]*(?:\*\*)?(?:이름|성명)(?:\*\*)?\s*[:：]\s*"
+    r"([가-힣]{2,6}(?:\s+[가-힣]{1,3})?)"
+    r"(?=\s*(?:$|\n|\r|[,()\[\]|/])|\s+(?:연락처|전화번호|이메일|생년월일|주소|학력|나이|성별))"
+)
+_NON_NAME_LABELED_VALUES: frozenset[str] = frozenset(
+    {
+        "미기재", "비공개", "미입력", "없음", "해당없음", "해당 없음",
+        "지원자", "작성자", "신청자", "생략", "익명", "기재안함", "입력", "이름", "성명",
+    }
 )
 _MASKED_PERSON_RE = re.compile(
     r"(?<![가-힣A-Za-z0-9*])"
@@ -93,6 +141,8 @@ _UNCONDITIONAL_RULES: tuple[tuple[PIIType, re.Pattern[str]], ...] = (
     ("PHONE", _LANDLINE_PHONE_RE),
     ("PHONE", _INTL_KR_PHONE_RE),
     ("AFFILIATION", _MASKED_AFFIL_RE),
+    ("AFFILIATION", _SINGLE_LETTER_AFFIL_RE),
+    ("AFFILIATION", _PLACEHOLDER_EN_CORP_RE),
     ("AFFILIATION", _MASKED_CORP_PREFIX_RE),
     ("ADDRESS", _MASKED_ADDR_RE),
 )
@@ -195,6 +245,51 @@ def _emit_masked_person_candidates(
     return found
 
 
+def _emit_english_corp_candidates(text: str) -> list[CandidateSpan]:
+    """Detect English corporate names ending in standard legal/industry designators."""
+    found: list[CandidateSpan] = []
+    for match in _ENGLISH_CORP_RE.finditer(text):
+        start, end = match.start(), match.end()
+        span_text = text[start:end]
+        tokens = span_text.split()
+        while len(tokens) >= 3 and tokens[0] in _EN_CORP_STOP_PREFIXES:
+            lead = tokens.pop(0)
+            start = text.find(tokens[0], start + len(lead))
+        if len(tokens) < 2 or tokens[0] in _EN_CORP_STOP_PREFIXES:
+            continue
+        found.append(
+            CandidateSpan(
+                pii_type="AFFILIATION",
+                start=start,
+                end=end,
+                source="REGEX",
+                score=0.90,
+                is_structured_regex=False,
+            )
+        )
+    return found
+
+
+def _emit_labeled_person_candidates(text: str) -> list[CandidateSpan]:
+    """Detect explicit '이름: ...' / '성명: ...' header fields missed by NER on quirky names."""
+    found: list[CandidateSpan] = []
+    for match in _LABELED_PERSON_RE.finditer(text):
+        value = match.group(1).strip()
+        if not value or value in _NON_NAME_LABELED_VALUES:
+            continue
+        found.append(
+            CandidateSpan(
+                pii_type="PERSON",
+                start=match.start(1),
+                end=match.end(1),
+                source="REGEX",
+                score=0.92,
+                is_structured_regex=False,
+            )
+        )
+    return found
+
+
 def detect_regex_candidates(text: str) -> list[CandidateSpan]:
     """Run all structured and partial-masking PII regex rules on a text string.
 
@@ -233,6 +328,8 @@ def detect_regex_candidates(text: str) -> list[CandidateSpan]:
         _emit_context_gated_candidates(text, "DATE_OF_BIRTH", _DOB_RE, _DOB_CTX_RE, window=25)
     )
     candidates.extend(_emit_masked_person_candidates(text, md_asterisks))
+    candidates.extend(_emit_labeled_person_candidates(text))
+    candidates.extend(_emit_english_corp_candidates(text))
     return candidates
 
 

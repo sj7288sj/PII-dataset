@@ -2,6 +2,7 @@
 
 import json
 import random
+import re
 import threading
 from collections import Counter
 from collections.abc import Sequence
@@ -43,8 +44,8 @@ LOGGER = get_pipeline_logger(__name__)
 
 _TASK_GUIDANCE: dict[str, str] = {
     "T1": (
-        "요약(T1): 본문에 실제로 기재된 지원자의 핵심 학력·경력·기술 역량 또는 거래 핵심 조건을 "
-        "1~2문장으로 압축 요약하도록 요청하라. 단순 연락처·인적사항 나열이나 배경 노이즈 요약은 "
+        "요약(T1): 본문에 실제로 기재된 지원자의 핵심 학력·경력·기술 역량을 1~2문장으로 압축 "
+        "요약하도록 요청하라. 지원자 이름이나 연락처·인적사항 나열, 배경 노이즈 요약은 "
         "절대 요청하지 마라."
     ),
     "T2": (
@@ -59,14 +60,16 @@ _TASK_GUIDANCE: dict[str, str] = {
     ),
     "T4": (
         "조건 검증(T4): 본문에 명시된 정보만 보고 참/거짓을 객관적·명확하게 판정할 수 있는 "
-        "단일 조건을 검증해 달라고 요청하라(예: '1995년 이후 출생인지', '서울 지역 주소인지', "
-        "'연락처와 이메일이 모두 기재되어 있는지', '급여/정산 계좌번호가 포함되어 있는지'). "
-        "기준 연도가 불명확한 상대 연령('20대 후반' 등)이나 모호한 주관적 조건은 금지한다."
+        "단일 조건을 검증해 달라고 요청하라. 특히 본문에 회사·대학·학과·지역·출생연도가 있다면 "
+        "'기업 근무/인턴 경력을 보유했는지', '대학/전공 학력을 보유했는지', '수도권(서울·경기) "
+        "거주 지역인지', '1995년 이후 출생인지', '이메일·계좌가 기재되어 있는지' 등 "
+        "존재·범주·형식 조건을 골고루 생성하라. 모호한 주관적 조건은 금지한다."
     ),
     "T5": (
         "비교·관계 분석(T5): 본문에 실제로 구체적 내용이 명시된 2개 대상/항목(예: 초·중·고 학력과 "
-        "대학교 전공, 대학 전공과 실무 경력, 두 프로젝트/활동 경험 등) 간의 역할·책임 또는 핵심 "
-        "차이를 비교 분석해 달라고 요청하라. 본문에 없는 프로젝트·경력을 임의로 가정하지 마라."
+        "대학교 전공, 대학 전공과 실무 경력, 이전 직장과 현재 직장, 두 프로젝트/활동 경험 등) "
+        "간의 역할·책임 또는 핵심 차이를 비교 분석해 달라고 요청하라. 본문에 없는 경력을 "
+        "임의로 가정하지 마라."
     ),
 }
 
@@ -81,18 +84,20 @@ _SYNTH_SYSTEM_PROMPT = (
     '   - 좋은 예: "지원자의 학력과 핵심 경력 내용을 한 문장으로 요약해 줘."\n'
     "2. task_text는 반드시 지정된 Task 유형(T1~T5)에 정확히 부합해야 하며, "
     "배경 노이즈 문장에 관한 요청은 포함하지 마세요.\n"
-    "3. noise_bridge는 본문과 배경 노이즈를 자연스럽게 잇는 10자 이내의 짧은 한국어 연결어"
-    '(예: "참고로 ", "아 그리고 ", "별개로 ", "")만 작성하며 PII를 절대 포함하지 마세요.\n'
-    '4. noise_position은 "END" 또는 "START" 중 자연스러운 위치를 선택하세요.\n'
+    '3. noise_bridge는 어휘 편향 방지를 위해 반드시 빈 문자열("")로 두세요.\n'
+    '4. noise_position은 "START", "MIDDLE", "END" 중 하나를 선택하세요.\n'
     "5. 반드시 지정된 JSON 스키마로만 응답하세요."
 )
+
+_MIDDLE_BREAK_RE = re.compile(r"(?<=[.!?])\s+(?=[가-힣A-Za-z0-9(\[])")
+_NOISE_POSITIONS: tuple[Literal["START", "MIDDLE", "END"], ...] = ("START", "MIDDLE", "END")
 
 
 class _Step4LLMOutput(BaseModel):
     """Structured JSON output returned by Gemini Flash during Step 4."""
 
     task_text: str = Field(..., min_length=6, max_length=220)
-    noise_position: Literal["END", "START"] = "END"
+    noise_position: Literal["START", "MIDDLE", "END"] = "END"
     noise_bridge: str = Field(default="", max_length=24)
 
 
@@ -244,17 +249,59 @@ def _reindex_and_verify_entities(
     return reindexed
 
 
+def _find_safe_middle_index(rec: Step3DocumentRecord) -> int | None:
+    """Find a newline or sentence boundary near midpoint strictly outside all entity spans."""
+    text = rec.text
+    if len(text) < 16:
+        return None
+    spans = [(e.start, e.end) for e in rec.entities]
+
+    def _is_safe(pos: int) -> bool:
+        return 0 < pos < len(text) and not any(s < pos < e for s, e in spans)
+
+    candidates = [i for i, ch in enumerate(text) if ch == "\n" and _is_safe(i)]
+    if not candidates:
+        candidates = [m.start() for m in _MIDDLE_BREAK_RE.finditer(text) if _is_safe(m.start())]
+    if not candidates:
+        return None
+    mid = len(text) // 2
+    return min(candidates, key=lambda idx: abs(idx - mid))
+
+
+def _place_noise_block(
+    rec: Step3DocumentRecord,
+    noise_block: str,
+    bridge_len: int,
+    noise_position: Literal["START", "MIDDLE", "END"],
+) -> tuple[str, int, int, int | None]:
+    """Insert noise_block at START, MIDDLE, or END and return shift metadata."""
+    sep = "\n"
+    if noise_position == "START":
+        return f"{noise_block}{sep}{rec.text}", len(noise_block) + len(sep), bridge_len, None
+    if noise_position == "MIDDLE":
+        split_at = _find_safe_middle_index(rec)
+        if split_at is not None:
+            left = rec.text[:split_at]
+            right = rec.text[split_at:].lstrip("\n ")
+            consumed = len(rec.text) - len(left) - len(right)
+            fused = f"{left}{sep}{noise_block}{sep}{right}"
+            noise_off = len(left) + len(sep) + bridge_len
+            right_shift = len(sep) + len(noise_block) + len(sep) - consumed
+            return fused, right_shift, noise_off, split_at
+    return f"{rec.text}{sep}{noise_block}", 0, len(rec.text) + len(sep) + bridge_len, None
+
+
 def fuse_step3_with_noise(
     rec: Step3DocumentRecord,
-    noise_position: Literal["END", "START"],
-    noise_bridge: str,
+    noise_position: Literal["START", "MIDDLE", "END"],
+    noise_bridge: str = "",
 ) -> tuple[str, list[Step4Entity]]:
     """Programmatically fuse Step 3 text and background noise with exact offset verification.
 
     Args:
         rec: Source Step 3 virtualized document record.
-        noise_position: 'END' or 'START' placement for the noise sentence.
-        noise_bridge: Short non-PII Korean bridge prefix before the noise sentence.
+        noise_position: 'START', 'MIDDLE', or 'END' placement for the noise sentence.
+        noise_bridge: Optional non-PII Korean bridge prefix (empty by default for v2 debiasing).
 
     Returns:
         Tuple of (fused_text, verified_step4_entities).
@@ -268,26 +315,27 @@ def fuse_step3_with_noise(
 
     noise = rec.injected_noise
     noise_block = f"{bridge}{noise.background_noise}"
-    sep = "\n"
-    if noise_position == "START":
-        fused_text = f"{noise_block}{sep}{rec.text}"
-        core_shift, noise_offset = len(noise_block) + len(sep), len(bridge)
-    else:
-        fused_text = f"{rec.text}{sep}{noise_block}"
-        core_shift, noise_offset = 0, len(rec.text) + len(sep) + len(bridge)
+    fused_text, shift_val, noise_offset, split_at = _place_noise_block(
+        rec, noise_block, len(bridge), noise_position
+    )
 
     fused_entities: list[Step4Entity] = []
     for ent in rec.entities:
         orig_val = rec.text[ent.start : ent.end]
-        ns, ne = ent.start + core_shift, ent.end + core_shift
+        delta = shift_val if (split_at is None or ent.start >= split_at) else 0
+        ns, ne = ent.start + delta, ent.end + delta
         if fused_text[ns:ne] != orig_val:
             raise OffsetIntegrityError(
                 f"Core entity shift mismatch for {rec.doc_id}/{ent.entity_id}."
             )
         fused_entities.append(
             Step4Entity(
-                entity_id=ent.entity_id, type=ent.type, start=ns, end=ne,
-                canonical_id=ent.canonical_id, origin=ent.origin,
+                entity_id=ent.entity_id,
+                type=ent.type,
+                start=ns,
+                end=ne,
+                canonical_id=ent.canonical_id,
+                origin=ent.origin,
             )
         )
 
@@ -298,8 +346,12 @@ def fuse_step3_with_noise(
     next_canon = f"C{len({e.canonical_id for e in rec.entities}) + 1:03d}"
     fused_entities.append(
         Step4Entity(
-            entity_id=n_pii.entity_id, type=n_pii.type, start=n_s, end=n_e,
-            canonical_id=next_canon, origin="NOISE",
+            entity_id=n_pii.entity_id,
+            type=n_pii.type,
+            start=n_s,
+            end=n_e,
+            canonical_id=next_canon,
+            origin="NOISE",
         )
     )
     return fused_text, _reindex_and_verify_entities(fused_text, fused_entities, rec.doc_id)
@@ -344,7 +396,6 @@ def synthesize_single_sample(
             thinking_budget=0,
         )
         task_text = out.task_text.strip()
-        bridge = out.noise_bridge.strip()
         if _contains_any_pii(task_text, forbidden_surfaces):
             last_reason = "pii_detected_in_task_text"
             LOGGER.warning(
@@ -352,10 +403,11 @@ def synthesize_single_sample(
                 sample_id, attempt, last_reason,
             )
             continue
-        if bridge and _contains_any_pii(bridge, forbidden_surfaces):
-            bridge = ""
 
-        fused_text, fused_entities = fuse_step3_with_noise(rec, out.noise_position, bridge)
+        # Enforce zero discourse-bridge lexical bias and balanced START/MIDDLE/END placement.
+        slot_idx = sum(ord(ch) for ch in sample_id) % len(_NOISE_POSITIONS)
+        balanced_pos = _NOISE_POSITIONS[slot_idx]
+        fused_text, fused_entities = fuse_step3_with_noise(rec, balanced_pos, noise_bridge="")
         return Step4SynthesizedRecord(
             sample_id=sample_id,
             doc_id=rec.doc_id,

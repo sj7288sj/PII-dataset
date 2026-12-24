@@ -53,6 +53,235 @@ _PASSPORT_VALID_RE = re.compile(r"^[A-Za-z](?:\d{7,8}|\d{3}[A-Za-z]\d{4})$")
 _ALL_CAPS_CODE_RE = re.compile(r"^[A-Z0-9._/-]+$")
 _HAS_ALPHA_RE = re.compile(r"[가-힣A-Za-z]")
 
+# Non-PII certification/exam terms frequently false-positived as AFFILIATION by KoPII NER
+_NON_PII_CERT_EXACT: frozenset[str] = frozenset(
+    {
+        "정보처리",
+        "정보처리기능",
+        "정보처리기사",
+        "정보처리기술",
+        "정보처리기능사",
+        "정보처리산업기사",
+        "정보보안기사",
+        "정보통신기사",
+        "빅데이터분석기사",
+        "컴퓨터활용능력",
+        "워드프로세서",
+        "한국사능력검정",
+        "데이터분석준전문가",
+        "sqld",
+        "sqlp",
+        "adsp",
+        "adp",
+        "toeic",
+        "토익",
+        "opic",
+        "오픽",
+        "toefl",
+        "ielts",
+        "aws",
+        "cka",
+    }
+)
+_NON_PII_GENERIC_ORG: frozenset[str] = frozenset(
+    {"학과", "학부", "전공", "학교", "대학", "대학교", "회사", "기업", "처리", "기관", "팀", "부서"}
+)
+_NON_PII_CERT_SUFFIX_RE = re.compile(r"(?:기사|산업기사|기능사|기술사|자격증|면허증|검정)$")
+_NON_PII_CERT_FOLLOW_RE = re.compile(r"^(?:기사|산업기사|기능사|기술사)")
+_TRUNCATED_AFF_FOLLOW_RE = re.compile(
+    r"^(?:대학교|대학원|고등학교|중학교|초등학교|등학교|학교|학과|학부|전공)"
+)
+_NON_DEPT_HAK_SUFFIXES: tuple[str, ...] = (
+    "대학", "입학", "유학", "휴학", "복학", "방학", "장학",
+)
+# Technical acronyms/terms that must never be absorbed as an attached English org alias
+_NON_ORG_EN_ALIASES: frozenset[str] = frozenset(
+    {
+        "API", "SDK", "CLI", "SQL", "AWS", "GCP", "URL", "URI", "PDF", "CSV", "LLM", "RAG",
+        "NLP", "NLU", "NLG", "CNN", "RNN", "UI", "UX", "OS", "DB", "IT", "AI", "ML", "DL",
+        "QA", "CI", "CD", "CICD", "JS", "TS", "CSS", "HTML", "HTTP", "JSON", "XML", "ERP",
+        "CRM", "POS", "PC", "IoT", "AR", "VR", "MR", "GPU", "CPU", "SOC", "QMS", "IDS",
+        "TDD", "RTOS", "JIRA", "DApp", "DApps", "Agile", "Scrum", "Database", "Python",
+        "Java", "React", "Docker", "Linux", "Git", "NeurIPS",
+    }
+)
+_NON_ORG_KO_HEADS: frozenset[str] = frozenset(
+    {
+        "처리", "개발", "애자일", "사물인터넷", "애플리케이션", "배포", "통합배포", "도구",
+        "체제", "운영체제", "시스템", "이해", "현실", "증강현실", "가상현실", "경험",
+        "인터페이스", "서비스", "플랫폼", "인공지능", "센터", "생성", "관리자", "정글",
+        "게임", "학회", "기술", "프레임워크", "라이브러리", "언어", "엔진", "모델",
+    }
+)
+_ATTACHED_EN_ALIAS_RE = re.compile(r"^([A-Z][A-Za-z]{1,18})")
+_DOB_VALID_STRUCTURE_RE = re.compile(
+    r"(?:년생|\d{1,2}일|\d{2,4}[./-]\d{1,2}[./-]\d{1,2}|\d{6,8})"
+)
+_FOLLOWING_DEPT_RE = re.compile(
+    r"^[ \t]+([가-힣]{2,10}(?:학과|학부|전공))"
+    r"(?:(?![가-힣A-Za-z0-9])|"
+    r"(?=(?:에서|으로|으로부터|부터|까지|처럼|보다|이랑|은|는|이|가|을|를|의|에|로|와|과|도|만|랑)"
+    r"(?![가-힣A-Za-z0-9])))"
+)
+_GLUED_KO_EN_ORG_RE = re.compile(
+    r"(?<![가-힣A-Za-z0-9])([가-힣]{2,10})([A-Z][A-Za-z]{1,18})"
+    r"(?=\s+(?:(?:19|20)\d{2}[년./-]|학사|석사|박사|졸업|재학|서울|대전|판교|성남|부산|"
+    r"인턴|매니저|엔지니어|개발자|연구원|사원|대리|과장|팀장|"
+    r"Senior|Junior|Lead|Staff|Mobile|Backend|Frontend|Software|Data))"
+)
+
+# Boundary-safe supplemental dictionary for major real companies/universities missed by NER.
+# Allows Korean particles directly following the organization name while blocking compound words.
+_KR_PARTICLE_LOOKAHEAD = (
+    r"(?:(?![가-힣A-Za-z0-9])|"
+    r"(?=(?:에서|으로|으로부터|부터|까지|처럼|보다|이랑|은|는|이|가|을|를|의|에|로|와|과|도|만|랑)"
+    r"(?![가-힣A-Za-z0-9])))"
+)
+_KNOWN_REAL_ORG_RE = re.compile(
+    r"(?<![가-힣A-Za-z0-9])("
+    r"네이버|카카오뱅크|카카오페이|카카오엔터테인먼트|카카오모빌리티|카카오|"
+    r"삼성전자|삼성SDS|삼성물산|삼성전기|삼성바이오로직스|"
+    r"LG전자|LGCNS|LG화학|LG유플러스|LG에너지솔루션|"
+    r"SK하이닉스|SK텔레콤|SK이노베이션|SKC&C|"
+    r"현대자동차|현대모비스|현대오토에버|현대중공업|"
+    r"쿠팡|토스뱅크|토스페이먼츠|토스|배달의민족|우아한형제들|당근마켓|야놀자|"
+    r"크래프톤|넥슨|넷마블|엔씨소프트|라인플러스|네이버라인|"
+    r"구글코리아|구글|마이크로소프트|아마존웹서비스|아마존|엔비디아|애플코리아|"
+    r"포스코|한화시스템|한화|롯데정보통신|CJ올리브네트웍스|"
+    r"KAIST|카이스트|POSTECH|포스텍|"
+    r"서울대학교|서울대|연세대학교|연세대|고려대학교|고려대|성균관대학교|성균관대|"
+    r"한양대학교|한양대|중앙대학교|중앙대|경희대학교|경희대|서강대학교|서강대|"
+    r"숭실대학교|숭실대|인하대학교|인하대|부산대학교|경북대학교"
+    r")([A-Z][A-Za-z]{1,18})?" + _KR_PARTICLE_LOOKAHEAD
+)
+_KNOWN_ORG_BAD_FOLLOW_RE = re.compile(r"^(?:적|식|동|구|시|군|면|읍|리)")
+
+
+def _is_non_pii_affiliation(surface: str, text: str, end: int) -> bool:
+    """Return True if an AFFILIATION candidate is actually a non-PII cert or generic word."""
+    cleaned = surface.strip()
+    lowered = cleaned.lower()
+    if cleaned in _NON_PII_GENERIC_ORG or lowered in _NON_PII_CERT_EXACT:
+        return True
+    if _NON_PII_CERT_SUFFIX_RE.search(cleaned):
+        return True
+    return _NON_PII_CERT_FOLLOW_RE.match(text[end : end + 6]) is not None
+
+
+def _extend_attached_en_alias(text: str, start: int, end: int) -> tuple[int, int]:
+    """Attach a glued uppercase-starting English org alias (e.g. '카카오' + 'Kakao')."""
+    surface = text[start:end]
+    if not surface or surface.isascii() or "\n" in surface:
+        return start, end
+    en_match = _ATTACHED_EN_ALIAS_RE.match(text[end : end + 20])
+    if en_match is None or en_match.group(1) in _NON_ORG_EN_ALIASES:
+        return start, end
+    new_end = end + en_match.end()
+    after = text[new_end : new_end + 1]
+    if after and after.isascii() and after.isalnum():
+        return start, end
+    return start, new_end
+
+
+def _extend_truncated_affiliation(text: str, start: int, end: int) -> tuple[int, int]:
+    """Expand partial NER spans truncated right before school/dept suffixes or English aliases."""
+    surface = text[start:end]
+    if not surface or "\n" in surface:
+        return start, end
+    complete_suffixes = ("대학교", "대학원", "학교", "학과", "학부", "전공")
+    if not surface.endswith(complete_suffixes):
+        tail = text[end : end + 6]
+        match = _TRUNCATED_AFF_FOLLOW_RE.match(tail)
+        if match is not None:
+            end += match.end()
+        elif surface.endswith("대") and tail.startswith("학원"):
+            end += 2
+        elif (
+            len(surface) >= 3
+            and surface.endswith("학")
+            and not surface.endswith(_NON_DEPT_HAK_SUFFIXES)
+        ):
+            is_gwa = tail.startswith("과") and not tail.startswith(("과목", "과정", "과제"))
+            is_bu = tail.startswith("부") and not tail.startswith(("부터", "부분", "부문"))
+            if is_gwa or is_bu:
+                end += 1
+    return _extend_attached_en_alias(text, start, end)
+
+
+def detect_known_real_org_candidates(text: str) -> list[CandidateSpan]:
+    """Detect well-known real orgs (with any glued English alias) missed by KoPII NER."""
+    candidates: list[CandidateSpan] = []
+    for match in _KNOWN_REAL_ORG_RE.finditer(text):
+        alias = match.group(2)
+        if alias and alias in _NON_ORG_EN_ALIASES:
+            start, end = match.start(1), match.end(1)
+        else:
+            start, end = match.start(), match.end()
+        if _KNOWN_ORG_BAD_FOLLOW_RE.match(text[end : end + 2]):
+            continue
+        candidates.append(
+            CandidateSpan(
+                pii_type="AFFILIATION",
+                start=start,
+                end=end,
+                source="REGEX",
+                score=0.90,
+                is_structured_regex=False,
+            )
+        )
+    return candidates
+
+
+def detect_glued_ko_en_org_candidates(text: str) -> list[CandidateSpan]:
+    """Detect unseen glued Korean+English org headers (e.g. '메타Meta 2021년') structurally."""
+    candidates: list[CandidateSpan] = []
+    for match in _GLUED_KO_EN_ORG_RE.finditer(text):
+        ko_part, en_part = match.group(1), match.group(2)
+        if ko_part in _NON_ORG_KO_HEADS or en_part in _NON_ORG_EN_ALIASES:
+            continue
+        candidates.append(
+            CandidateSpan(
+                pii_type="AFFILIATION",
+                start=match.start(),
+                end=match.end(),
+                source="REGEX",
+                score=0.88,
+                is_structured_regex=False,
+            )
+        )
+    return candidates
+
+
+def detect_following_department_candidates(
+    text: str,
+    existing_candidates: Sequence[CandidateSpan],
+) -> list[CandidateSpan]:
+    """Capture academic departments (e.g. '디자인학과') immediately following a university span."""
+    univ_suffixes = ("대학교", "대학", "대학원", "과학기술원")
+    added: list[CandidateSpan] = []
+    for cand in existing_candidates:
+        if cand.pii_type != "AFFILIATION":
+            continue
+        surface = re.sub(r"[A-Z][A-Za-z]{1,18}$", "", text[cand.start : cand.end])
+        if not surface.endswith(univ_suffixes):
+            continue
+        match = _FOLLOWING_DEPT_RE.match(text[cand.end : cand.end + 20])
+        if match is None:
+            continue
+        dept_start = cand.end + match.start(1)
+        dept_end = cand.end + match.end(1)
+        added.append(
+            CandidateSpan(
+                pii_type="AFFILIATION",
+                start=dept_start,
+                end=dept_end,
+                source="REGEX",
+                score=0.88,
+                is_structured_regex=False,
+            )
+        )
+    return added
+
 
 def _count_digit_or_mask(surface: str) -> int:
     """Count numeric digits and standard masking symbols inside a candidate span."""
@@ -96,8 +325,12 @@ def is_valid_ner_span(
         digit_cnt = _count_digit_or_mask(surface)
         return 10 <= digit_cnt <= 16 and not re.match(r"^(?:19|20)\d{2}-", surface)
     if pii_type == "DATE_OF_BIRTH":
-        return re.search(r"\d{2,4}", surface) is not None
-    if pii_type in ("AFFILIATION", "ADDRESS"):
+        return _DOB_VALID_STRUCTURE_RE.search(surface) is not None
+    if pii_type == "AFFILIATION":
+        if len(surface) < 2 or _HAS_ALPHA_RE.search(surface) is None:
+            return False
+        return not _is_non_pii_affiliation(surface, text, end)
+    if pii_type == "ADDRESS":
         return len(surface) >= 2 and _HAS_ALPHA_RE.search(surface) is not None
     if pii_type == "PERSON":
         if not _HAS_ALPHA_RE.search(surface) or _ALL_CAPS_CODE_RE.fullmatch(surface):
@@ -235,6 +468,8 @@ def map_and_filter_ner_spans(
 
         start, end = _refine_ner_bounds(text, span.start, span.end)
         pii_type = cast(PIIType, mapped)
+        if pii_type == "AFFILIATION" and start < end:
+            start, end = _extend_truncated_affiliation(text, start, end)
         if start >= end or not is_valid_ner_span(pii_type, text, start, end):
             continue
         key = (pii_type, start, end)
@@ -352,7 +587,18 @@ def build_step2_record(
         Validated Step2DocumentRecord with zero overlapping spans.
     """
     regex_candidates = detect_regex_candidates(raw_record.raw_text)
-    merged_candidates = [*regex_candidates, *ner_candidates]
+    known_org_candidates = detect_known_real_org_candidates(raw_record.raw_text)
+    glued_org_candidates = detect_glued_ko_en_org_candidates(raw_record.raw_text)
+    base_candidates = [
+        *regex_candidates,
+        *known_org_candidates,
+        *glued_org_candidates,
+        *ner_candidates,
+    ]
+    dept_candidates = detect_following_department_candidates(
+        raw_record.raw_text, base_candidates
+    )
+    merged_candidates = [*base_candidates, *dept_candidates]
     resolved = resolve_overlapping_spans(merged_candidates, raw_record.raw_text)
     entities = build_detected_entities(raw_record.raw_text, resolved)
 
